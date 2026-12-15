@@ -10,12 +10,17 @@
  */
 
 use Kint\Kint;
+use Kint\Renderer\AbstractRenderer;
 use Kint\Renderer\CliRenderer;
 use Kint\Renderer\RichRenderer;
 
 helper('kint');
 
 if (is_online()) {
+    if (class_exists(Kint::class)) {
+        Kint::$enabled_mode = false;
+    }
+
     return;
 }
 
@@ -24,6 +29,10 @@ $config = (object) config('kint');
 Kint::$depth_limit         = $config->depth_limit;
 Kint::$display_called_from = $config->display_called_from;
 Kint::$expanded            = $config->expanded;
+
+if (is_string($config->file_link_format ?? null)) {
+    AbstractRenderer::$file_link_format = $config->file_link_format;
+}
 
 if (! empty($config->plugins)) {
     Kint::$plugins = $config->plugins;

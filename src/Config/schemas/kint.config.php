@@ -16,6 +16,7 @@ return Expect::structure([
     'depth_limit'            => Expect::int(6),
     'display_called_from'    => Expect::bool(true),
     'expanded'               => Expect::bool(false),
+    'file_link_format'       => Expect::string()->nullable()->default(null),
     'rich_theme'             => Expect::string('original.css'),
     'rich_folder'            => Expect::bool(false),
     'rich_value_plugins'     => Expect::arrayOf('string', 'string'),

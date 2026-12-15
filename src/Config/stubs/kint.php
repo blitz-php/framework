@@ -46,6 +46,13 @@ return [
      */
     'expanded' => false,
 
+    /**
+     * Format de lien de fichier pour les traces Kint.
+     *
+     * @var string|null
+     */
+    'file_link_format' => null,
+
     /*
     |--------------------------------------------------------------------------
     | Configuration RichRenderer
