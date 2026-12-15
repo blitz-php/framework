@@ -46,7 +46,7 @@ class Wincache extends BaseHandler
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
         $duration = $this->duration($ttl);
 
         return wincache_ucache_set($key, $value, $duration);
@@ -57,7 +57,7 @@ class Wincache extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $value = wincache_ucache_get($this->_key($key), $success);
+        $value = wincache_ucache_get($this->key($key), $success);
         if ($success === false) {
             return $default;
         }
@@ -68,9 +68,9 @@ class Wincache extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return wincache_ucache_inc($key, $offset);
     }
@@ -78,9 +78,9 @@ class Wincache extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return wincache_ucache_dec($key, $offset);
     }
@@ -90,7 +90,7 @@ class Wincache extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return wincache_ucache_delete($key);
     }

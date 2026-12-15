@@ -17,6 +17,8 @@ use RuntimeException;
 
 /**
  * Moteur de stockage APCu pour le cache
+ * 
+ * @credit <a href="https://cakephp.org">CakePHP - Cake\Cache\Engine\ApcuEngine</a>
  */
 class Apcu extends BaseHandler
 {
@@ -26,7 +28,7 @@ class Apcu extends BaseHandler
      *
      * @var list<string>
      */
-    protected array $_compiledGroupNames = [];
+    protected array $compiledGroupNames = [];
 
     /**
      * {@inheritDoc}
@@ -42,10 +44,12 @@ class Apcu extends BaseHandler
 
     /**
      * {@inheritDoc}
+     * 
+     * @link https://secure.php.net/manual/en/function.apcu-store.php
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
         $duration = $this->duration($ttl);
 
         return apcu_store($key, $value, $duration);
@@ -58,7 +62,7 @@ class Apcu extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $value = apcu_fetch($this->_key($key), $success);
+        $value = apcu_fetch($this->key($key), $success);
         if ($success === false) {
             return $default;
         }
@@ -71,9 +75,9 @@ class Apcu extends BaseHandler
      *
      * @see https://secure.php.net/manual/en/function.apcu-inc.php
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return apcu_inc($key, $offset);
     }
@@ -83,9 +87,9 @@ class Apcu extends BaseHandler
      *
      * @see https://secure.php.net/manual/en/function.apcu-dec.php
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return apcu_dec($key, $offset);
     }
@@ -97,7 +101,7 @@ class Apcu extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return apcu_delete($key);
     }
@@ -138,7 +142,7 @@ class Apcu extends BaseHandler
      */
     public function add(string $key, mixed $value): bool
     {
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
         $duration = $this->_config['duration'];
 
         return apcu_add($key, $value, $duration);
@@ -152,16 +156,16 @@ class Apcu extends BaseHandler
      */
     public function groups(): array
     {
-        if ($this->_compiledGroupNames === []) {
+        if ($this->compiledGroupNames === []) {
             foreach ($this->_config['groups'] as $group) {
-                $this->_compiledGroupNames[] = $this->_config['prefix'] . $group;
+                $this->compiledGroupNames[] = $this->_config['prefix'] . $group;
             }
         }
 
         $success = false;
-        $groups  = apcu_fetch($this->_compiledGroupNames, $success);
+        $groups  = apcu_fetch($this->compiledGroupNames, $success);
         if ($success && count($groups) !== count($this->_config['groups'])) {
-            foreach ($this->_compiledGroupNames as $group) {
+            foreach ($this->compiledGroupNames as $group) {
                 if (! isset($groups[$group])) {
                     $value = 1;
                     if (apcu_store($group, $value) === false) {

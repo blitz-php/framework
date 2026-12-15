@@ -33,7 +33,7 @@ class Dummy extends BaseHandler
      */
     public function init(array $config = []): bool
     {
-        return true;
+        return parent::init($config);
     }
 
     /**
@@ -77,7 +77,7 @@ class Dummy extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
         return 1;
     }
@@ -85,7 +85,7 @@ class Dummy extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
         return 0;
     }

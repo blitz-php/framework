@@ -11,8 +11,8 @@
 
 namespace BlitzPHP\Cache\Handlers;
 
+use BlitzPHP\Cache\InvalidArgumentException;
 use DateInterval;
-use InvalidArgumentException;
 use Memcached as BaseMemcached;
 use RuntimeException;
 
@@ -24,15 +24,15 @@ use RuntimeException;
  * Le moteur Memcached prend en charge le protocole binaire et igbinary
  * sérialisation (si l'extension memcached est compilée avec --enable-igbinary).
  * Les touches compressées peuvent également être incrémentées/décrémentées.
+ *
+ * @credit <a href="https://cakephp.org">CakePHP - Cake\Cache\Engine\MemcachedEngine</a>
  */
 class Memcached extends BaseHandler
 {
     /**
      * Wrapper Memcached.
-     *
-     * @var BaseMemcached
      */
-    protected $_Memcached;
+    protected BaseMemcached $Memcached;
 
     /**
      * La configuration par défaut utilisée sauf si elle est remplacée par la configuration d'exécution
@@ -41,7 +41,7 @@ class Memcached extends BaseHandler
      * - `duration` Spécifiez combien de temps durent les éléments de cette configuration de cache.
      * - `groups` Liste des groupes ou 'tags' associés à chaque clé stockée dans cette configuration.
      * pratique pour supprimer un groupe complet du cache.
-     * - `nom d'utilisateur` Connectez-vous pour accéder au serveur Memcache
+     * - `username` Connectez-vous pour accéder au serveur Memcache
      * - `password` Mot de passe pour accéder au serveur Memcache
      * - `persistent` Le nom de la connexion persistante. Toutes les configurations utilisant
      * la même valeur persistante partagera une seule connexion sous-jacente.
@@ -74,13 +74,15 @@ class Memcached extends BaseHandler
      * Liste des moteurs de sérialisation disponibles
      *
      * Memcached doit être compilé avec JSON et le support igbinary pour utiliser ces moteurs
+     *
+     * @var array<string, int>
      */
-    protected array $_serializers = [];
+    protected array $serializers = [];
 
     /**
      * @var list<string>
      */
-    protected array $_compiledGroupNames = [];
+    protected array $compiledGroupNames = [];
 
     /**
      * {@inheritDoc}
@@ -91,13 +93,13 @@ class Memcached extends BaseHandler
             throw new RuntimeException('L\'extension `memcached` doit être activée pour utiliser MemcachedHandler.');
         }
 
-        $this->_serializers = [
+        $this->serializers = [
             'igbinary' => BaseMemcached::SERIALIZER_IGBINARY,
             'json'     => BaseMemcached::SERIALIZER_JSON,
             'php'      => BaseMemcached::SERIALIZER_PHP,
         ];
         if (defined('Memcached::HAVE_MSGPACK')) {
-            $this->_serializers['msgpack'] = BaseMemcached::SERIALIZER_MSGPACK;
+            $this->serializers['msgpack'] = BaseMemcached::SERIALIZER_MSGPACK;
         }
 
         parent::init($config);
@@ -118,21 +120,20 @@ class Memcached extends BaseHandler
             $this->_config['servers'] = [$this->_config['servers']];
         }
 
-        /** @psalm-suppress RedundantPropertyInitializationCheck */
-        if (isset($this->_Memcached)) {
+        if (isset($this->Memcached)) {
             return true;
         }
 
         if ($this->_config['persistent']) {
-            $this->_Memcached = new BaseMemcached($this->_config['persistent']);
+            $this->Memcached = new BaseMemcached($this->_config['persistent']);
         } else {
-            $this->_Memcached = new BaseMemcached();
+            $this->Memcached = new BaseMemcached();
         }
-        $this->_setOptions();
+        $this->setOptions();
 
-        $serverList = $this->_Memcached->getServerList();
+        $serverList = $this->Memcached->getServerList();
         if ($serverList) {
-            if ($this->_Memcached->isPersistent()) {
+            if ($this->Memcached->isPersistent()) {
                 foreach ($serverList as $server) {
                     if (! in_array($server['host'] . ':' . $server['port'], $this->_config['servers'], true)) {
                         throw new InvalidArgumentException(
@@ -153,13 +154,13 @@ class Memcached extends BaseHandler
             $servers[] = $this->parseServerString($server);
         }
 
-        if (! $this->_Memcached->addServers($servers)) {
+        if (! $this->Memcached->addServers($servers)) {
             return false;
         }
 
         if (is_array($this->_config['options'])) {
             foreach ($this->_config['options'] as $opt => $value) {
-                $this->_Memcached->setOption($opt, $value);
+                $this->Memcached->setOption($opt, $value);
             }
         }
 
@@ -170,13 +171,14 @@ class Memcached extends BaseHandler
         }
 
         if ($this->_config['username'] !== null && $this->_config['password'] !== null) {
-            if (! method_exists($this->_Memcached, 'setSaslAuthData')) {
+            // @phpstan-ignore function.alreadyNarrowedType (check kept for SASL support detection)
+            if (! method_exists($this->Memcached, 'setSaslAuthData')) {
                 throw new InvalidArgumentException(
                     "L'extension Memcached n'est pas construite avec le support SASL"
                 );
             }
-            $this->_Memcached->setOption(BaseMemcached::OPT_BINARY_PROTOCOL, true);
-            $this->_Memcached->setSaslAuthData(
+            $this->Memcached->setOption(BaseMemcached::OPT_BINARY_PROTOCOL, true);
+            $this->Memcached->setSaslAuthData(
                 $this->_config['username'],
                 $this->_config['password']
             );
@@ -190,12 +192,12 @@ class Memcached extends BaseHandler
      *
      * @throws InvalidArgumentException Lorsque l'extension Memcached n'est pas construite avec le moteur de sérialisation souhaité.
      */
-    protected function _setOptions(): void
+    protected function setOptions(): void
     {
-        $this->_Memcached->setOption(BaseMemcached::OPT_LIBKETAMA_COMPATIBLE, true);
+        $this->Memcached->setOption(BaseMemcached::OPT_LIBKETAMA_COMPATIBLE, true);
 
         $serializer = strtolower($this->_config['serialize']);
-        if (! isset($this->_serializers[$serializer])) {
+        if (! isset($this->serializers[$serializer])) {
             throw new InvalidArgumentException(
                 sprintf('%s n\'est pas un moteur de sérialisation valide pour Memcached', $serializer)
             );
@@ -210,23 +212,23 @@ class Memcached extends BaseHandler
             );
         }
 
-        $this->_Memcached->setOption(
+        $this->Memcached->setOption(
             BaseMemcached::OPT_SERIALIZER,
-            $this->_serializers[$serializer]
+            $this->serializers[$serializer]
         );
 
-        // Check for Amazon ElastiCache instance
+        // Vérifie l'instance Amazon ElastiCache
         if (
             defined('Memcached::OPT_CLIENT_MODE')
             && defined('Memcached::DYNAMIC_CLIENT_MODE')
         ) {
-            $this->_Memcached->setOption(
+            $this->Memcached->setOption(
                 BaseMemcached::OPT_CLIENT_MODE,
                 BaseMemcached::DYNAMIC_CLIENT_MODE
             );
         }
 
-        $this->_Memcached->setOption(
+        $this->Memcached->setOption(
             BaseMemcached::OPT_COMPRESSION,
             (bool) $this->_config['compress']
         );
@@ -245,7 +247,7 @@ class Memcached extends BaseHandler
         if (str_starts_with($server, $socketTransport)) {
             return [substr($server, strlen($socketTransport)), 0];
         }
-        if (substr($server, 0, 1) === '[') {
+        if (str_starts_with($server, '[')) {
             $position = strpos($server, ']:');
             if ($position !== false) {
                 $position++;
@@ -270,9 +272,9 @@ class Memcached extends BaseHandler
      *
      * @see https://secure.php.net/manual/en/memcached.getoption.php
      */
-    public function getOption(int $name)
+    public function getOption(int $name): string|int|bool|null
     {
-        return $this->_Memcached->getOption($name);
+        return $this->Memcached->getOption($name);
     }
 
     /**
@@ -284,7 +286,7 @@ class Memcached extends BaseHandler
     {
         $duration = $this->duration($ttl);
 
-        return $this->_Memcached->set($this->_key($key), $value, $duration);
+        return $this->Memcached->set($this->key($key), $value, $duration);
     }
 
     /**
@@ -295,11 +297,11 @@ class Memcached extends BaseHandler
         $cacheData = [];
 
         foreach ($values as $key => $value) {
-            $cacheData[$this->_key($key)] = $value;
+            $cacheData[$this->key($key)] = $value;
         }
         $duration = $this->duration($ttl);
 
-        return $this->_Memcached->setMulti($cacheData, $duration);
+        return $this->Memcached->setMulti($cacheData, $duration);
     }
 
     /**
@@ -307,9 +309,9 @@ class Memcached extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $key   = $this->_key($key);
-        $value = $this->_Memcached->get($key);
-        if ($this->_Memcached->getResultCode() === BaseMemcached::RES_NOTFOUND) {
+        $key   = $this->key($key);
+        $value = $this->Memcached->get($key);
+        if ($this->Memcached->getResultCode() === BaseMemcached::RES_NOTFOUND) {
             return $default;
         }
 
@@ -326,10 +328,10 @@ class Memcached extends BaseHandler
         $cacheKeys = [];
 
         foreach ($keys as $key) {
-            $cacheKeys[$key] = $this->_key($key);
+            $cacheKeys[$key] = $this->key($key);
         }
 
-        $values = $this->_Memcached->getMulti($cacheKeys);
+        $values = $this->Memcached->getMulti($cacheKeys);
         if ($values === false) {
             return array_fill_keys(array_keys($cacheKeys), $default);
         }
@@ -337,7 +339,7 @@ class Memcached extends BaseHandler
         $return = [];
 
         foreach ($cacheKeys as $original => $prefixed) {
-            $return[$original] = $values[$prefixed] ?? $default;
+            $return[$original] = array_key_exists($prefixed, $values) ? $values[$prefixed] : $default;
         }
 
         return $return;
@@ -346,17 +348,17 @@ class Memcached extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
-        return $this->_Memcached->increment($this->_key($key), $offset);
+        return $this->Memcached->increment($this->key($key), $offset);
     }
 
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
-        return $this->_Memcached->decrement($this->_key($key), $offset);
+        return $this->Memcached->decrement($this->key($key), $offset);
     }
 
     /**
@@ -364,7 +366,7 @@ class Memcached extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        return $this->_Memcached->delete($this->_key($key));
+        return $this->Memcached->delete($this->key($key));
     }
 
     /**
@@ -375,10 +377,10 @@ class Memcached extends BaseHandler
         $cacheKeys = [];
 
         foreach ($keys as $key) {
-            $cacheKeys[] = $this->_key($key);
+            $cacheKeys[] = $this->key($key);
         }
 
-        return (bool) $this->_Memcached->deleteMulti($cacheKeys);
+        return (bool) $this->Memcached->deleteMulti($cacheKeys);
     }
 
     /**
@@ -386,14 +388,14 @@ class Memcached extends BaseHandler
      */
     public function clear(): bool
     {
-        $keys = $this->_Memcached->getAllKeys();
+        $keys = $this->Memcached->getAllKeys();
         if ($keys === false) {
             return false;
         }
 
         foreach ($keys as $key) {
             if (str_starts_with($key, $this->_config['prefix'])) {
-                $this->_Memcached->delete($key);
+                $this->Memcached->delete($key);
             }
         }
 
@@ -406,9 +408,9 @@ class Memcached extends BaseHandler
     public function add(string $key, mixed $value): bool
     {
         $duration = $this->_config['duration'];
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
 
-        return $this->_Memcached->add($key, $value, $duration);
+        return $this->Memcached->add($key, $value, $duration);
     }
 
     /**
@@ -416,7 +418,7 @@ class Memcached extends BaseHandler
      */
     public function info()
     {
-        return $this->_Memcached->getStats();
+        return $this->Memcached->getStats();
     }
 
     /**
@@ -424,17 +426,17 @@ class Memcached extends BaseHandler
      */
     public function groups(): array
     {
-        if ($this->_compiledGroupNames === []) {
+        if ($this->compiledGroupNames === []) {
             foreach ($this->_config['groups'] as $group) {
-                $this->_compiledGroupNames[] = $this->_config['prefix'] . $group;
+                $this->compiledGroupNames[] = $this->_config['prefix'] . $group;
             }
         }
 
-        $groups = $this->_Memcached->getMulti($this->_compiledGroupNames) ?: [];
+        $groups = $this->Memcached->getMulti($this->compiledGroupNames) ?: [];
         if (count($groups) !== count($this->_config['groups'])) {
-            foreach ($this->_compiledGroupNames as $group) {
+            foreach ($this->compiledGroupNames as $group) {
                 if (! isset($groups[$group])) {
-                    $this->_Memcached->set($group, 1, 0);
+                    $this->Memcached->set($group, 1, 0);
                     $groups[$group] = 1;
                 }
             }
@@ -456,6 +458,6 @@ class Memcached extends BaseHandler
      */
     public function clearGroup(string $group): bool
     {
-        return (bool) $this->_Memcached->increment($this->_config['prefix'] . $group);
+        return (bool) $this->Memcached->increment($this->_config['prefix'] . $group);
     }
 }

@@ -22,6 +22,8 @@ use DateInterval;
  * ou des outils de console où vous ne voulez pas les frais généraux d'interaction
  * avec un serveur de cache, mais souhaitez que les propriétés d'enregistrement du travail soient un cache
  * fournit.
+ * 
+ * @credit <a href="https://cakephp.org">CakePHP - Cake\Cache\Engine\ArrayEngine</a>
  */
 class ArrayHandler extends BaseHandler
 {
@@ -29,6 +31,8 @@ class ArrayHandler extends BaseHandler
      * Données mises en cache.
      *
      * Structuré comme [clé => [exp => expiration, val => valeur]]
+     *
+     * @var array<string, array>
      */
     protected array $data = [];
 
@@ -37,7 +41,7 @@ class ArrayHandler extends BaseHandler
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        $key              = $this->_key($key);
+        $key              = $this->key($key);
         $expires          = time() + $this->duration($ttl);
         $this->data[$key] = ['exp' => $expires, 'val' => $value];
 
@@ -49,7 +53,7 @@ class ArrayHandler extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
         if (! isset($this->data[$key])) {
             return $default;
         }
@@ -69,12 +73,12 @@ class ArrayHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
         if ($this->get($key) === null) {
             $this->set($key, 0);
         }
-        $key = $this->_key($key);
+        $key = $this->key($key);
         $this->data[$key]['val'] += $offset;
 
         return $this->data[$key]['val'];
@@ -83,15 +87,13 @@ class ArrayHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
         if ($this->get($key) === null) {
             $this->set($key, 0);
-
-            return 0;
         }
 
-        $key = $this->_key($key);
+        $key = $this->key($key);
         $this->data[$key]['val'] -= $offset;
 
         return $this->data[$key]['val'];
@@ -102,7 +104,7 @@ class ArrayHandler extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
         unset($this->data[$key]);
 
         return true;

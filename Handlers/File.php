@@ -11,6 +11,7 @@
 
 namespace BlitzPHP\Cache\Handlers;
 
+use BlitzPHP\Utilities\Helpers;
 use CallbackFilterIterator;
 use DateInterval;
 use Exception;
@@ -21,6 +22,13 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 use SplFileObject;
 
+/**
+ * Moteur de stockage fichier pour le cache. C'est le stockage le plus lent en lecture/écriture,
+ * mais il convient aux serveurs ne disposant pas d'autre moteur ou pour du contenu peu sensible
+ * aux performances.
+ *
+ * @credit <a href="https://cakephp.org">CakePHP - Cake\Cache\Engine\FileEngine</a>
+ */
 class File extends BaseHandler
 {
     /**
@@ -28,7 +36,7 @@ class File extends BaseHandler
      *
      * @var SplFileObject|null
      */
-    protected $_File;
+    protected $File;
 
     /**
      * La configuration par défaut utilisée sauf si elle est remplacée par la configuration d'exécution
@@ -38,6 +46,7 @@ class File extends BaseHandler
      * 			pratique pour supprimer un groupe complet du cache.
      * - `lock` Utilisé par FileCache. Les fichiers doivent-ils être verrouillés avant d'y écrire ?
      * - `mask` Le masque utilisé pour les fichiers créés
+     * - `dirMask` Le masque utilisé pour créer le dossier de cache
      * - `path` Chemin d'accès où les fichiers cache doivent être enregistrés. Par défaut, le répertoire temporaire du système.
      * - `prefix` Préfixé à toutes les entrées. Bon pour quand vous avez besoin de partager un keyspace
      * 			avec une autre configuration de cache ou une autre application. cache::gc d'être appelé automatiquement.
@@ -50,16 +59,16 @@ class File extends BaseHandler
         'groups'    => [],
         'lock'      => true,
         'mask'      => 0o664,
-        'dirMask'   => 0770,
+        'dirMask'   => 0o777,
         'path'      => null,
         'prefix'    => 'blitz_',
         'serialize' => true,
     ];
 
     /**
-     * Vrai sauf si FileEngine :: __active(); échoue
+     * Vrai sauf si File::__active(); échoue
      */
-    protected bool $_init = true;
+    protected bool $init = true;
 
     /**
      * {@inheritDoc}
@@ -74,11 +83,11 @@ class File extends BaseHandler
         if (substr($this->_config['path'], -1) !== DIRECTORY_SEPARATOR) {
             $this->_config['path'] .= DIRECTORY_SEPARATOR;
         }
-        if ($this->_groupPrefix) {
-            $this->_groupPrefix = str_replace('_', DIRECTORY_SEPARATOR, $this->_groupPrefix);
+        if ($this->groupPrefix) {
+            $this->groupPrefix = str_replace('_', DIRECTORY_SEPARATOR, $this->groupPrefix);
         }
 
-        return $this->_active();
+        return $this->active();
     }
 
     /**
@@ -86,13 +95,13 @@ class File extends BaseHandler
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        if ($value === '' || ! $this->_init) {
+        if ($value === '' || ! $this->init) {
             return false;
         }
 
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
-        if ($this->_setKey($key, true) === false) {
+        if ($this->setKey($key, true) === false) {
             return false;
         }
 
@@ -104,18 +113,18 @@ class File extends BaseHandler
         $contents = implode('', [$expires, PHP_EOL, $value, PHP_EOL]);
 
         if ($this->_config['lock']) {
-            $this->_File->flock(LOCK_EX);
+            $this->File->flock(LOCK_EX);
         }
 
-        $this->_File->rewind();
-        $success = $this->_File->ftruncate(0)
-            && $this->_File->fwrite($contents)
-            && $this->_File->fflush();
+        $this->File->rewind();
+        $success = $this->File->ftruncate(0)
+            && $this->File->fwrite($contents)
+            && $this->File->fflush();
 
         if ($this->_config['lock']) {
-            $this->_File->flock(LOCK_UN);
+            $this->File->flock(LOCK_UN);
         }
-        unset($this->_File);
+        unset($this->File);
 
         return $success;
     }
@@ -125,38 +134,38 @@ class File extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
-        if (! $this->_init || $this->_setKey($key) === false) {
+        if (! $this->init || $this->setKey($key) === false) {
             return $default;
         }
 
         if ($this->_config['lock']) {
-            $this->_File->flock(LOCK_SH);
+            $this->File->flock(LOCK_SH);
         }
 
-        $this->_File->rewind();
+        $this->File->rewind();
         $time      = time();
-        $cachetime = (int) $this->_File->current();
+        $cachetime = (int) $this->File->current();
 
         if ($cachetime < $time) {
             if ($this->_config['lock']) {
-                $this->_File->flock(LOCK_UN);
+                $this->File->flock(LOCK_UN);
             }
 
             return $default;
         }
 
         $data = '';
-        $this->_File->next();
+        $this->File->next();
 
-        while ($this->_File->valid()) {
-            $data .= $this->_File->current();
-            $this->_File->next();
+        while ($this->File->valid()) {
+            $data .= $this->File->current();
+            $this->File->next();
         }
 
         if ($this->_config['lock']) {
-            $this->_File->flock(LOCK_UN);
+            $this->File->flock(LOCK_UN);
         }
 
         $data = trim($data);
@@ -173,14 +182,14 @@ class File extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
-        if ($this->_setKey($key) === false || ! $this->_init) {
+        if ($this->setKey($key) === false || ! $this->init) {
             return false;
         }
 
-        $path        = $this->_File->getRealPath();
-        $this->_File = null;
+        $path       = $this->File->getRealPath();
+        $this->File = null;
 
         if ($path === false) {
             return false;
@@ -196,25 +205,26 @@ class File extends BaseHandler
      */
     public function clear(): bool
     {
-        if (! $this->_init) {
+        if (! $this->init) {
             return false;
         }
-        unset($this->_File);
+        unset($this->File);
 
-        $this->_clearDirectory($this->_config['path']);
+        $this->clearDirectory($this->_config['path']);
 
         $directory = new RecursiveDirectoryIterator(
             $this->_config['path'],
             FilesystemIterator::SKIP_DOTS
         );
-        $contents = new RecursiveIteratorIterator(
+       
+        /** @var iterable<SplFileInfo> $iterator */
+        $iterator = new RecursiveIteratorIterator(
             $directory,
             RecursiveIteratorIterator::SELF_FIRST
         );
         $cleared = [];
 
-        /** @var SplFileInfo $fileInfo */
-        foreach ($contents as $fileInfo) {
+        foreach ($iterator as $fileInfo) {
             if ($fileInfo->isFile()) {
                 unset($fileInfo);
 
@@ -230,7 +240,7 @@ class File extends BaseHandler
 
             $path = $realPath . DIRECTORY_SEPARATOR;
             if (! in_array($path, $cleared, true)) {
-                $this->_clearDirectory($path);
+                $this->clearDirectory($path);
                 $cleared[] = $path;
             }
 
@@ -240,7 +250,7 @@ class File extends BaseHandler
 
         // la désactivation des itérateurs aide à libérer les verrous possibles dans certains environnements,
         // ce qui pourrait sinon faire échouer `rmdir()`
-        unset($directory, $contents);
+        unset($directory, $iterator);
 
         return true;
     }
@@ -248,7 +258,7 @@ class File extends BaseHandler
     /**
      * Utilisé pour effacer un répertoire de fichiers correspondants.
      */
-    protected function _clearDirectory(string $path): void
+    protected function clearDirectory(string $path): void
     {
         if (! is_dir($path)) {
             return;
@@ -268,7 +278,7 @@ class File extends BaseHandler
 
             try {
                 $file = new SplFileObject($path . $entry, 'r');
-            } catch (Exception $e) {
+            } catch (Exception) {
                 continue;
             }
 
@@ -276,9 +286,11 @@ class File extends BaseHandler
                 $filePath = $file->getRealPath();
                 unset($file);
 
-                // phpcs:disable
-                @unlink($filePath);
-                // phpcs:enable
+                if ($filePath !== false) {
+                    // phpcs:disable
+                    @unlink($filePath);
+                    // phpcs:enable
+                }
             }
         }
 
@@ -290,7 +302,7 @@ class File extends BaseHandler
      *
      * @throws LogicException
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
         throw new LogicException('Les fichiers ne peuvent pas être décrémentés de manière atomique.');
     }
@@ -300,7 +312,7 @@ class File extends BaseHandler
      *
      * @throws LogicException
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
         throw new LogicException('Les fichiers ne peuvent pas être incrémentés de manière atomique.');
     }
@@ -321,16 +333,16 @@ class File extends BaseHandler
      *
      * @return bool true if the cache key could be set, false otherwise
      */
-    protected function _setKey(string $key, bool $createKey = false): bool
+    protected function setKey(string $key, bool $createKey = false): bool
     {
         $groups = null;
-        if ($this->_groupPrefix) {
-            $groups = vsprintf($this->_groupPrefix, $this->groups());
+        if ($this->groupPrefix) {
+            $groups = vsprintf($this->groupPrefix, $this->groups());
         }
         $dir = $this->_config['path'] . $groups;
 
         if (! is_dir($dir)) {
-            mkdir($dir, $this->_config['dirMask'], true);
+            mkdir($dir, $this->_config['dirMask'] ^ umask(), true);
         }
 
         $path = new SplFileInfo($dir . $key);
@@ -339,27 +351,27 @@ class File extends BaseHandler
             return false;
         }
         if (
-            empty($this->_File)
-            || $this->_File->getBasename() !== $key
-            || $this->_File->valid() === false
+            empty($this->File)
+            || $this->File->getBasename() !== $key
+            || $this->File->valid() === false
         ) {
             $exists = is_file($path->getPathname());
 
             try {
-                $this->_File = $path->openFile('c+');
+                $this->File = $path->openFile('c+');
             } catch (Exception $e) {
-                trigger_error($e->getMessage(), E_USER_WARNING);
+                Helpers::triggerWarning($e->getMessage());
 
                 return false;
             }
             unset($path);
 
-            if (! $exists && ! chmod($this->_File->getPathname(), (int) $this->_config['mask'])) {
-                trigger_error(sprintf(
+            if (! $exists && ! chmod($this->File->getPathname(), (int) $this->_config['mask'])) {
+                Helpers::triggerWarning(sprintf(
                     'Impossible d\'appliquer le masque d\'autorisation "%s" sur le fichier cache "%s"',
-                    $this->_File->getPathname(),
-                    $this->_config['mask']
-                ), E_USER_WARNING);
+                    $this->_config['mask'],
+                    $this->File->getPathname()
+                ));
             }
         }
 
@@ -369,24 +381,24 @@ class File extends BaseHandler
     /**
      * Déterminer si le répertoire de cache est accessible en écriture
      */
-    protected function _active(): bool
+    protected function active(): bool
     {
         $dir     = new SplFileInfo($this->_config['path']);
         $path    = $dir->getPathname();
         $success = true;
         if (! is_dir($path)) {
             // phpcs:disable
-            $success = @mkdir($path, $this->_config['dirMask'], true);
+            $success = @mkdir($path, $this->_config['dirMask'] ^ umask(), true);
             // phpcs:enable
         }
 
         $isWritableDir = ($dir->isDir() && $dir->isWritable());
-        if (! $success || ($this->_init && ! $isWritableDir)) {
-            $this->_init = false;
-            trigger_error(sprintf(
+        if (! $success || ($this->init && ! $isWritableDir)) {
+            $this->init = false;
+            Helpers::triggerWarning(sprintf(
                 '%s n\'est pas ecrivable',
                 $this->_config['path']
-            ), E_USER_WARNING);
+            ));
         }
 
         return $success;
@@ -395,9 +407,9 @@ class File extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    protected function _key($key): string
+    protected function key(string $key): string
     {
-        $key = parent::_key($key);
+        $key = parent::key($key);
 
         return rawurlencode($key);
     }
@@ -407,7 +419,7 @@ class File extends BaseHandler
      */
     public function clearGroup(string $group): bool
     {
-        unset($this->_File);
+        unset($this->File);
 
         $prefix = (string) $this->_config['prefix'];
 
@@ -416,6 +428,7 @@ class File extends BaseHandler
             $directoryIterator,
             RecursiveIteratorIterator::CHILD_FIRST
         );
+        /** @var iterable<SplFileInfo> $filtered */
         $filtered = new CallbackFilterIterator(
             $contents,
             static function (SplFileInfo $current) use ($group, $prefix) {
@@ -423,8 +436,7 @@ class File extends BaseHandler
                     return false;
                 }
 
-                $hasPrefix = $prefix === ''
-                    || str_starts_with($current->getBasename(), $prefix);
+                $hasPrefix = $prefix === '' || str_starts_with($current->getBasename(), $prefix);
                 if ($hasPrefix === false) {
                     return false;
                 }
@@ -437,7 +449,6 @@ class File extends BaseHandler
         );
 
         foreach ($filtered as $object) {
-            /** @var SplFileInfo $object */
             $path = $object->getPathname();
             unset($object);
             // phpcs:ignore

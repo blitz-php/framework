@@ -12,6 +12,8 @@
 namespace BlitzPHP\Cache\Handlers;
 
 use DateInterval;
+use LogicException;
+use Throwable;
 
 final class FileVarExportHandler extends BaseHandler
 {
@@ -29,11 +31,7 @@ final class FileVarExportHandler extends BaseHandler
             $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'blitz-php' . DIRECTORY_SEPARATOR . 'cache';
         }
 
-        $this->path = rtrim($path, '/\\');
-
-        if (! is_dir($this->path)) {
-            mkdir($this->path, 0777, true);
-        }
+        $this->init(['path' => $path]);
     }
 
     /**
@@ -49,7 +47,16 @@ final class FileVarExportHandler extends BaseHandler
      */
     public function init(array $config = []): bool
     {
-        return true;
+        parent::init($config);
+
+        if (isset($this->_config['path']) && is_string($this->_config['path']) && $this->_config['path'] !== '') {
+            $this->path = rtrim($this->_config['path'], '/\\');
+            if (! is_dir($this->path)) {
+                mkdir($this->path, 0o777 ^ umask(), true);
+            }
+        }
+
+        return is_dir($this->path) && is_writable($this->path);
     }
 
     /**
@@ -59,20 +66,28 @@ final class FileVarExportHandler extends BaseHandler
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        $value = var_export($value, true);
+        $key     = rawurlencode($this->key($key));
+        $expires = time() + $this->duration($ttl);
+        $payload = var_export(['exp' => $expires, 'val' => $value], true);
 
         // Écrire d'abord dans le fichier temporaire pour assurer l'atomicité
-        $tmp = $this->path . "/{$key}." . uniqid('', true) . '.tmp';
-        file_put_contents($tmp, '<?php return ' . $value . ';', LOCK_EX);
+        $tmp    = $this->path . DIRECTORY_SEPARATOR . $key . '.' . uniqid('', true) . '.tmp';
+        $target = $this->path . DIRECTORY_SEPARATOR . $key;
 
-        return rename($tmp, $this->path . "/{$key}");
-    }
+        if (file_put_contents($tmp, '<?php return ' . $payload . ';', LOCK_EX) === false) {
+            return false;
+        }
 
-    /**
-     * {@inheritDoc}
-     */
-    public function setMultiple(iterable $values, DateInterval|int|null $ttl = null): bool
-    {
+        if (! rename($tmp, $target)) {
+            @unlink($tmp);
+
+            return false;
+        }
+
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($target, true);
+        }
+
         return true;
     }
 
@@ -83,31 +98,49 @@ final class FileVarExportHandler extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        return @include $this->path . "/{$key}";
+        $file = $this->path . DIRECTORY_SEPARATOR . rawurlencode($this->key($key));
+
+        if (! is_file($file)) {
+            return $default;
+        }
+
+        try {
+            $data = include $file;
+        } catch (Throwable) {
+            return $default;
+        }
+
+        if (! is_array($data) || ! array_key_exists('exp', $data) || ! array_key_exists('val', $data)) {
+            return $default;
+        }
+
+        if ($data['exp'] <= time()) {
+            @unlink($file);
+
+            return $default;
+        }
+
+        return $data['val'];
     }
 
     /**
      * {@inheritDoc}
+     *
+     * @throws LogicException
      */
-    public function getMultiple(iterable $keys, mixed $default = null): iterable
+    public function increment(string $key, int $offset = 1): int|false
     {
-        return [];
+        throw new LogicException('Les fichiers ne peuvent pas être incrémentés de manière atomique.');
     }
 
     /**
      * {@inheritDoc}
+     *
+     * @throws LogicException
      */
-    public function increment(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
-        return 1;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    public function decrement(string $key, int $offset = 1)
-    {
-        return 0;
+        throw new LogicException('Les fichiers ne peuvent pas être décrémentés de manière atomique.');
     }
 
     /**
@@ -115,15 +148,17 @@ final class FileVarExportHandler extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        return @unlink($this->path . "/{$key}");
-    }
+        $file = $this->path . DIRECTORY_SEPARATOR . rawurlencode($this->key($key));
 
-    /**
-     * {@inheritDoc}
-     */
-    public function deleteMultiple(iterable $keys): bool
-    {
-        return true;
+        if (! is_file($file)) {
+            return false;
+        }
+
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($file, true);
+        }
+
+        return @unlink($file);
     }
 
     /**
@@ -135,17 +170,19 @@ final class FileVarExportHandler extends BaseHandler
             return false;
         }
 
-        $files = glob($this->path . '/*');
+        $prefix = rawurlencode((string) ($this->_config['prefix'] ?? ''));
+        $files  = glob($this->path . DIRECTORY_SEPARATOR . '*') ?: [];
 
         foreach ($files as $file) {
-            if (is_file($file)) {
-                unlink($file);
-            } elseif (is_dir($file)) {
-                $this->clear($file);
+            if (is_file($file) && ($prefix === '' || str_starts_with(basename($file), $prefix))) {
+                if (function_exists('opcache_invalidate')) {
+                    @opcache_invalidate($file, true);
+                }
+                @unlink($file);
             }
         }
 
-        return rmdir($this->path);
+        return true;
     }
 
     /**
@@ -153,6 +190,6 @@ final class FileVarExportHandler extends BaseHandler
      */
     public function clearGroup(string $group): bool
     {
-        return true;
+        return false;
     }
 }

@@ -12,52 +12,85 @@
 namespace BlitzPHP\Cache\Handlers;
 
 use DateInterval;
+use Generator;
 use Redis;
+use RedisCluster;
+use RedisClusterException;
 use RedisException;
 use RuntimeException;
 
 /**
  * Moteur de stockage Redis pour le cache.
+ * 
+ * @credit <a href="https://cakephp.org">CakePHP - Cake\Cache\Engine\RedisEngine</a>
  */
 class RedisHandler extends BaseHandler
 {
     /**
      * Wrapper Redis.
-     *
-     * @var Redis
      */
-    protected $_Redis;
+    protected Redis|RedisCluster $Redis;
 
     /**
      * La configuration par défaut utilisée sauf si elle est remplacée par la configuration d'exécution
      *
-     * - Numéro de base de données `database` à utiliser pour la connexion.
+     * - `clusterName` Redis cluster name
+     * - `database` Numéro de base de données à utiliser pour la connexion.
      * - `duration` Spécifiez combien de temps durent les éléments de cette configuration de cache.
      * - `groups` Liste des groupes ou 'tags' associés à chaque clé stockée dans cette configuration.
      * pratique pour supprimer un groupe complet du cache.
      * - `password` Mot de passe du serveur Redis.
      * - `persistent` Connectez-vous au serveur Redis avec une connexion persistante
      * - `port` numéro de port vers le serveur Redis.
+     * - `tls` connect to the Redis server using TLS.
      * - `prefix` Préfixe ajouté à toutes les entrées. Bon pour quand vous avez besoin de partager un keyspace
      * avec une autre configuration de cache ou une autre application.
-     * - URL ou IP `server` vers l'hôte du serveur Redis.
-     * - Délai d'expiration de `timeout` en secondes (flottant).
+     * - `scanCount` Number of keys to ask for each scan (default: 10)
+     * - `server` URL ou IP vers l'hôte du serveur Redis.
+     * - `timeout` Délai d'expiration en secondes (flottant).
      * - `unix_socket` Chemin vers le fichier socket unix (par défaut : false)
+     * - `readTimeout` Read timeout in seconds (float).
+     * - `nodes` When using redis-cluster, the URL or IP addresses of the
+     *   Redis cluster nodes.
+     *   Format: an array of strings in the form `<ip>:<port>`, like:
+     *   [
+     *       '<ip>:<port>',
+     *       '<ip>:<port>',
+     *       '<ip>:<port>',
+     *   ]
+     * - `failover` Failover mode (distribute,distribute_slaves,error,none). Cluster mode only.
+     * - `clearUsesFlushDb` Enable clear() and clearBlocking() to use FLUSHDB. This will be
+     *   faster than standard clear()/clearBlocking() but will ignore prefixes and will
+     *   cause dataloss if other applications are sharing a redis database.
+     * - `allowedClasses` Controls the `allowed_classes` option passed to `unserialize()`
+     *   when reading values back. Set to `false` to disallow all object unserialization
+     *   (safest when the cache only stores scalar/array values), or provide an array of
+     *   fully qualified class names to allow only those classes. Useful for hardening
+     *   against PHP object injection when a cache backend is shared across applications.
+     *   Defaults to `true` (allow all) for backwards compatibility.
+     *
+     * @var array<string, mixed>
      */
     protected array $_defaultConfig = [
+        'clusterName'      => null,
         'database'         => 0,
         'duration'         => 3600,
         'groups'           => [],
         'password'         => false,
         'persistent'       => true,
         'port'             => 6379,
+        'tls'              => false,
         'prefix'           => 'blitz_',
         'host'             => null,
         'server'           => '127.0.0.1',
         'timeout'          => 0,
         'unix_socket'      => false,
         'scanCount'        => 10,
+        'readTimeout'      => 0,
+        'nodes'            => [],
+        'failover'         => null,
         'clearUsesFlushDb' => false,
+        'allowedClasses'   => true,
     ];
 
     /**
@@ -75,7 +108,7 @@ class RedisHandler extends BaseHandler
 
         parent::init($config);
 
-        return $this->_connect();
+        return $this->connect();
     }
 
     /**
@@ -83,48 +116,147 @@ class RedisHandler extends BaseHandler
      *
      * @return bool Vrai si le serveur Redis était connecté
      */
-    protected function _connect(): bool
+    protected function connect(): bool
+    {
+        if (!empty($this->_config['nodes']) || !empty($this->_config['clusterName'])) {
+            return $this->connectRedisCluster();
+        }
+
+        return $this->connectRedis();
+    }
+
+    /**
+     * Connects to a Redis cluster server
+     *
+     * @return bool True if Redis server was connected
+     */
+    protected function connectRedisCluster(): bool
+    {
+        $connected = false;
+
+        if (empty($this->_config['nodes'])) {
+            // @codeCoverageIgnoreStart
+            if (function_exists('logger')) {
+                logger()->error('RedisHandler requires one or more nodes in cluster mode');
+            }
+            // @codeCoverageIgnoreEnd
+
+            return false;
+        }
+
+        // @codeCoverageIgnoreStart
+        $ssl = [];
+        if ($this->_config['tls']) {
+            $map = [
+                'ssl_ca'            => 'cafile',
+                'ssl_key'           => 'local_pk',
+                'ssl_cert'          => 'local_cert',
+                'verify_peer'       => 'verify_peer',
+                'verify_peer_name'  => 'verify_peer_name',
+                'allow_self_signed' => 'allow_self_signed',
+            ];
+
+            foreach ($map as $configKey => $sslOption) {
+                if (array_key_exists($configKey, $this->_config)) {
+                    $ssl[$sslOption] = $this->_config[$configKey];
+                }
+            }
+        }
+        // @codeCoverageIgnoreEnd
+
+        try {
+            $this->Redis = new RedisCluster(
+                $this->_config['clusterName'],
+                $this->_config['nodes'],
+                (float) $this->_config['timeout'],
+                (float) $this->_config['readTimeout'],
+                $this->_config['persistent'],
+                $this->_config['password'],
+                $this->_config['tls'] ? ['ssl' => $ssl] : null, // @codeCoverageIgnore
+            );
+
+            $connected = true;
+        } catch (RedisClusterException $e) {
+            $connected = false;
+
+            // @codeCoverageIgnoreStart
+            if (function_exists('logger')) {
+                logger()->error('RedisHandler could not connect to the redis cluster. Got error: ' . $e->getMessage());
+            }
+            // @codeCoverageIgnoreEnd
+        }
+
+        $failover = match ($this->_config['failover']) {
+            RedisCluster::FAILOVER_DISTRIBUTE, 'distribute' => RedisCluster::FAILOVER_DISTRIBUTE,
+            RedisCluster::FAILOVER_DISTRIBUTE_SLAVES, 'distribute_slaves' => RedisCluster::FAILOVER_DISTRIBUTE_SLAVES,
+            RedisCluster::FAILOVER_ERROR, 'error' => RedisCluster::FAILOVER_ERROR,
+            RedisCluster::FAILOVER_NONE, 'none' => RedisCluster::FAILOVER_NONE,
+            default => null,
+        };
+
+        if ($connected && $failover !== null) {
+            $this->Redis->setOption(RedisCluster::OPT_SLAVE_FAILOVER, $failover);
+        }
+
+        return $connected;
+    }
+
+    /**
+     * Connects to a Redis server
+     *
+     * @return bool True if Redis server was connected
+     */
+    protected function connectRedis(): bool
     {
         $tls = $this->_config['tls'] === true ? 'tls://' : '';
 
         $map = [
-            'ssl_ca'   => 'cafile',
-            'ssl_key'  => 'local_pk',
-            'ssl_cert' => 'local_cert',
+            'ssl_ca'            => 'cafile',
+            'ssl_key'           => 'local_pk',
+            'ssl_cert'          => 'local_cert',
+            'verify_peer'       => 'verify_peer',
+            'verify_peer_name'  => 'verify_peer_name',
+            'allow_self_signed' => 'allow_self_signed',
         ];
 
         $ssl = [];
+        if ($tls !== '') {
+            foreach ($map as $key => $context) {
+                if (!array_key_exists($key, $this->_config)) {
+                    continue;
+                }
 
-        foreach ($map as $key => $context) {
-            if (! empty($this->_config[$key])) {
+                $value = $this->_config[$key];
+                if ($value === null || $value === '') {
+                    continue;
+                }
+
                 $ssl[$context] = $this->_config[$key];
             }
         }
 
         try {
-            $this->_Redis = $this->_createRedisInstance();
-            if (! empty($this->_config['unix_socket'])) {
-                $return = $this->_Redis->connect($this->_config['unix_socket']);
+            $this->Redis = $this->createRedisInstance();
+            if (!empty($this->_config['unix_socket'])) {
+                $return = $this->Redis->connect($this->_config['unix_socket']);
             } elseif (empty($this->_config['persistent'])) {
-                $return = $this->_connectTransient($tls . $this->_config['server'], $ssl);
+                $return = $this->connectTransient($tls . $this->_config['server'], $ssl);
             } else {
-                $return = $this->_connectPersistent($tls . $this->_config['server'], $ssl);
+                $return = $this->connectPersistent($tls . $this->_config['server'], $ssl);
             }
         } catch (RedisException $e) {
             if (function_exists('logger')) {
-                $logger = logger();
-                if (is_object($logger) && method_exists($logger, 'error')) {
-                    $logger->error('RedisEngine n\'a pas pu se connecter. Erreur: ' . $e->getMessage());
-                }
+                logger()->error('RedisHandler could not connect. Got error: ' . $e->getMessage());
             }
 
             return false;
         }
+
         if ($return && $this->_config['password']) {
-            $return = $this->_Redis->auth($this->_config['password']);
+            $return = $this->Redis->auth($this->_config['password']);
         }
         if ($return) {
-            return $this->_Redis->select((int) $this->_config['database']);
+            return $this->Redis->select((int) $this->_config['database']);
         }
 
         return $return;
@@ -135,24 +267,24 @@ class RedisHandler extends BaseHandler
      *
      * @throws RedisException
      */
-    protected function _connectTransient(string $server, array $ssl): bool
+    protected function connectTransient(string $server, array $ssl): bool
     {
         if ($ssl === []) {
-            return $this->_Redis->connect(
+            return $this->Redis->connect(
                 $server,
                 (int) $this->_config['port'],
                 (int) $this->_config['timeout'],
             );
         }
 
-        return $this->_Redis->connect(
+        return $this->Redis->connect(
             $server,
             (int) $this->_config['port'],
             (int) $this->_config['timeout'],
             null,
             0,
             0.0,
-            ['ssl' => $ssl],
+            ['stream' => $ssl],
         );
     }
 
@@ -161,12 +293,12 @@ class RedisHandler extends BaseHandler
      *
      * @throws RedisException
      */
-    protected function _connectPersistent(string $server, array $ssl): bool
+    protected function connectPersistent(string $server, array $ssl): bool
     {
         $persistentId = $this->_config['port'] . $this->_config['timeout'] . $this->_config['database'];
 
         if ($ssl === []) {
-            return $this->_Redis->pconnect(
+            return $this->Redis->pconnect(
                 $server,
                 (int) $this->_config['port'],
                 (int) $this->_config['timeout'],
@@ -174,14 +306,14 @@ class RedisHandler extends BaseHandler
             );
         }
 
-        return $this->_Redis->pconnect(
+        return $this->Redis->pconnect(
             $server,
             (int) $this->_config['port'],
             (int) $this->_config['timeout'],
             $persistentId,
             0,
             0.0,
-            ['ssl' => $ssl],
+            ['stream' => $ssl],
         );
     }
 
@@ -190,15 +322,15 @@ class RedisHandler extends BaseHandler
      */
     public function set(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
-        $key   = $this->_key($key);
+        $key   = $this->key($key);
         $value = $this->serialize($value);
 
         $duration = $this->duration($ttl);
         if ($duration === 0) {
-            return $this->_Redis->set($key, $value);
+            return $this->Redis->set($key, $value);
         }
 
-        return $this->_Redis->setEx($key, $duration, $value);
+        return $this->Redis->setEx($key, $duration, $value);
     }
 
     /**
@@ -206,7 +338,7 @@ class RedisHandler extends BaseHandler
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $value = $this->_Redis->get($this->_key($key));
+        $value = $this->Redis->get($this->key($key));
         if ($value === false) {
             return $default;
         }
@@ -215,16 +347,26 @@ class RedisHandler extends BaseHandler
     }
 
     /**
+     * @inheritDoc
+     */
+    public function has(string $key): bool
+    {
+        $res = $this->Redis->exists($this->key($key));
+
+        return is_int($res) ? $res > 0 : $res === true;
+    }
+
+    /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
         $duration = $this->_config['duration'];
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
 
-        $value = $this->_Redis->incrBy($key, $offset);
+        $value = $this->Redis->incrBy($key, $offset);
         if ($duration > 0) {
-            $this->_Redis->expire($key, $duration);
+            $this->Redis->expire($key, $duration);
         }
 
         return $value;
@@ -233,14 +375,14 @@ class RedisHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
         $duration = $this->_config['duration'];
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
 
-        $value = $this->_Redis->decrBy($key, $offset);
+        $value = $this->Redis->decrBy($key, $offset);
         if ($duration > 0) {
-            $this->_Redis->expire($key, $duration);
+            $this->Redis->expire($key, $duration);
         }
 
         return $value;
@@ -251,9 +393,9 @@ class RedisHandler extends BaseHandler
      */
     public function delete(string $key): bool
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
-        return (int) $this->_Redis->del($key) > 0;
+        return (int) $this->Redis->del($key) > 0;
     }
 
     /**
@@ -263,9 +405,10 @@ class RedisHandler extends BaseHandler
      */
     public function deleteAsync(string $key): bool
     {
-        $key = $this->_key($key);
+        $key    = $this->key($key);
+        $result = $this->Redis->unlink($key);
 
-        return (int) $this->_Redis->unlink($key) > 0;
+        return is_int($result) && $result > 0;
     }
 
     /**
@@ -274,28 +417,18 @@ class RedisHandler extends BaseHandler
     public function clear(): bool
     {
         if ($this->getConfig('clearUsesFlushDb')) {
-            $this->_Redis->flushDB(false);
+            $this->flushDB(true);
 
             return true;
         }
 
-        $this->_Redis->setOption(Redis::OPT_SCAN, (string) Redis::SCAN_RETRY);
-
         $isAllDeleted = true;
-        $iterator     = null;
         $pattern      = $this->_config['prefix'] . '*';
 
-        while (true) {
-            $keys = $this->_Redis->scan($iterator, $pattern);
-
-            if ($keys === false) {
-                break;
-            }
-
-            foreach ($keys as $key) {
-                $isDeleted    = ((int) $this->_Redis->del($key) > 0);
-                $isAllDeleted = $isAllDeleted && $isDeleted;
-            }
+        foreach ($this->scanKeys($pattern) as $key) {
+            $result       = $this->Redis->unlink($key);
+            $isDeleted    = is_int($result) && $result > 0;
+            $isAllDeleted = $isAllDeleted && $isDeleted;
         }
 
         return $isAllDeleted;
@@ -307,28 +440,18 @@ class RedisHandler extends BaseHandler
     public function clearBlocking(): bool
     {
         if ($this->getConfig('clearUsesFlushDb')) {
-            $this->_Redis->flushDB(true);
+            $this->flushDB(false);
 
             return true;
         }
 
-        $this->_Redis->setOption(Redis::OPT_SCAN, (string) Redis::SCAN_RETRY);
-
         $isAllDeleted = true;
-        $iterator     = null;
         $pattern      = $this->_config['prefix'] . '*';
 
-        while (true) {
-            $keys = $this->_Redis->scan($iterator, $pattern, (int) $this->_config['scanCount']);
-
-            if ($keys === false) {
-                break;
-            }
-
-            foreach ($keys as $key) {
-                $isDeleted    = ((int) $this->_Redis->del($key) > 0);
-                $isAllDeleted = $isAllDeleted && $isDeleted;
-            }
+        foreach ($this->scanKeys($pattern) as $key) {
+            // Blocking delete
+            $isDeleted = ((int)$this->Redis->del($key) > 0);
+            $isAllDeleted = $isAllDeleted && $isDeleted;
         }
 
         return $isAllDeleted;
@@ -342,10 +465,10 @@ class RedisHandler extends BaseHandler
     public function add(string $key, mixed $value): bool
     {
         $duration = $this->_config['duration'];
-        $key      = $this->_key($key);
+        $key      = $this->key($key);
         $value    = $this->serialize($value);
 
-        return (bool) ($this->_Redis->set($key, $value, ['nx', 'ex' => $duration]));
+        return (bool) ($this->Redis->set($key, $value, ['nx', 'ex' => $duration]));
     }
 
     /**
@@ -353,7 +476,7 @@ class RedisHandler extends BaseHandler
      */
     public function info()
     {
-        return $this->_Redis->info();
+        return $this->Redis->info();
     }
 
     /**
@@ -364,10 +487,10 @@ class RedisHandler extends BaseHandler
         $result = [];
 
         foreach ($this->_config['groups'] as $group) {
-            $value = $this->_Redis->get($this->_config['prefix'] . $group);
+            $value = $this->Redis->get($this->_config['prefix'] . $group);
             if (! $value) {
                 $value = $this->serialize(1);
-                $this->_Redis->set($this->_config['prefix'] . $group, $value);
+                $this->Redis->set($this->_config['prefix'] . $group, $value);
             }
             $result[] = $group . $value;
         }
@@ -380,7 +503,7 @@ class RedisHandler extends BaseHandler
      */
     public function clearGroup(string $group): bool
     {
-        return (bool) $this->_Redis->incr($this->_config['prefix'] . $group);
+        return (bool) $this->Redis->incr($this->_config['prefix'] . $group);
     }
 
     /**
@@ -409,15 +532,96 @@ class RedisHandler extends BaseHandler
             return (int) $value;
         }
 
+        $allowedClasses = $this->getConfig('allowedClasses');
+        if ($allowedClasses !== true) {
+            return unserialize($value, ['allowed_classes' => $allowedClasses]);
+        }
+
         return unserialize($value);
     }
 
     /**
      * Cree une instance Redis.
      */
-    protected function _createRedisInstance(): Redis
+    protected function createRedisInstance(): Redis
     {
         return new Redis();
+    }
+
+    /**
+     * Unifie les appels scan() pour Redis et RedisCluster et simplifie leur utilisation.
+     *
+     * @param string $pattern Motif de recherche
+     *
+     * @return Generator<string>
+     */
+    private function scanKeys(string $pattern): Generator
+    {
+        $this->Redis->setOption(Redis::OPT_SCAN, (string) Redis::SCAN_RETRY);
+
+        if ($this->Redis instanceof RedisCluster) {
+            foreach ($this->Redis->_masters() as $node) {
+                $iterator = null;
+                while (true) {
+                    $keys = $this->Redis->scan($iterator, $node, $pattern, (int) $this->_config['scanCount']);
+                    if ($keys === false) {
+                        break;
+                    }
+
+                    if (is_array($keys)) {
+                        foreach ($keys as $key) {
+                            yield $key;
+                        }
+                    }
+                }
+            }
+        } else {
+            $iterator = null;
+            while (true) {
+                $keys = $this->Redis->scan($iterator, $pattern, (int) $this->_config['scanCount']);
+                if ($keys === false) {
+                    break;
+                }
+
+                foreach ($keys as $key) {
+                    yield $key;
+                }
+            }
+        }
+    }
+
+    /**
+     * Vide la base de données Redis.
+     *
+     * @param bool $async Utiliser le mode asynchrone
+     */
+    private function flushDB(bool $async): void
+    {
+        if ($this->Redis instanceof RedisCluster) {
+            foreach ($this->Redis->_masters() as $node) {
+                $this->Redis->flushDB($node, $async);
+            }
+        } else {
+            $this->Redis->flushDB($async);
+        }
+    }
+
+    /**
+     * Retourne un tableau décrivant l'état interne de cet objet.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        $secrets = [
+            'password' => '*****',
+        ];
+        $config = array_intersect_key($secrets, $this->_config) + $this->_config;
+
+        return [
+            'config' => $config,
+            'redis'  => $this->Redis ?? null,
+        ];
     }
 
     /**
@@ -425,8 +629,8 @@ class RedisHandler extends BaseHandler
      */
     public function __destruct()
     {
-        if (empty($this->_config['persistent']) && $this->_Redis instanceof Redis) {
-            $this->_Redis->close();
+        if (isset($this->Redis) && !($this->_config['persistent'] ?? true)) {
+            $this->Redis->close();
         }
     }
 }

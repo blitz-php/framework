@@ -15,11 +15,13 @@ use BlitzPHP\Cache\InvalidArgumentException;
 use BlitzPHP\Contracts\Cache\CacheInterface;
 use BlitzPHP\Traits\InstanceConfigTrait;
 use BlitzPHP\Utilities\Helpers;
-use Closure;
 use DateInterval;
 use DateTime;
 use Exception;
 
+/**
+ * @credit <a href="https://cakephp.org">CakePHP - Cake\Cache\CacheEngine</a>
+ */
 abstract class BaseHandler implements CacheInterface
 {
     use InstanceConfigTrait;
@@ -36,15 +38,9 @@ abstract class BaseHandler implements CacheInterface
 
     /**
      * Caractères réservés qui ne peuvent pas être utilisés dans une clé ou une étiquette. Peut être remplacé par le fichier config.
-     * From https://github.com/symfony/cache-contracts/blob/c0446463729b89dd4fa62e9aeecc80287323615d/ItemInterface.php#L43
+     * Source : https://github.com/symfony/cache-contracts/blob/c0446463729b89dd4fa62e9aeecc80287323615d/ItemInterface.php#L43
      */
     protected static string $reservedCharacters = '{}()/\@:';
-
-    /**
-     * Préfixe à appliquer aux clés de cache.
-     * Ne peut pas être utilisé par tous les gestionnaires.
-     */
-    protected string $prefix;
 
     /**
      * La configuration de cache par défaut est remplacée dans la plupart des adaptateurs de cache. Ceux-ci sont
@@ -70,7 +66,7 @@ abstract class BaseHandler implements CacheInterface
      * Contient la chaîne compilée avec tous les groupes
      * préfixes à ajouter à chaque clé dans ce moteur de cache
      */
-    protected string $_groupPrefix = '';
+    protected string $groupPrefix = '';
 
     /**
      * Initialiser le moteur de cache
@@ -92,7 +88,7 @@ abstract class BaseHandler implements CacheInterface
 
         if (! empty($this->_config['groups'])) {
             sort($this->_config['groups']);
-            $this->_groupPrefix = str_repeat('%s_', count($this->_config['groups']));
+            $this->groupPrefix = str_repeat('%s_', count($this->_config['groups']));
         }
         if (! is_numeric($this->_config['duration'])) {
             $this->_config['duration'] = strtotime($this->_config['duration']) - time();
@@ -104,7 +100,7 @@ abstract class BaseHandler implements CacheInterface
     /**
      * Modifie les caractères reservés
      */
-    public static function setReservedCharacters(string $reservedCharacters)
+    public static function setReservedCharacters(string $reservedCharacters): void
     {
         self::$reservedCharacters = $reservedCharacters;
     }
@@ -114,7 +110,7 @@ abstract class BaseHandler implements CacheInterface
      *
      * @throws InvalidArgumentException Quand la clé n'est pas valide
      */
-    public function ensureValidKey(string $key): void
+    public function ensureValidKey(mixed $key): void
     {
         if (! is_string($key) || $key === '') {
             throw new InvalidArgumentException('Une clé de cache doit être une chaîne non vide.');
@@ -240,26 +236,13 @@ abstract class BaseHandler implements CacheInterface
     {
         $this->ensureValidType($values, self::CHECK_KEY);
 
-        $restore = null;
-        if ($ttl !== null) {
-            $restore = $this->getConfig('duration');
-            $this->setConfig('duration', $ttl);
-        }
-
-        try {
-            foreach ($values as $key => $value) {
-                $success = $this->set($key, $value);
-                if ($success === false) {
-                    return false;
-                }
-            }
-
-            return true;
-        } finally {
-            if ($restore !== null) {
-                $this->setConfig('duration', $restore);
+        foreach ($values as $key => $value) {
+            if ($this->set($key, $value, $ttl) === false) {
+                return false;
             }
         }
+
+        return true;
     }
 
     /**
@@ -327,12 +310,12 @@ abstract class BaseHandler implements CacheInterface
     /**
      * {@inheritDoc}
      */
-    abstract public function increment(string $key, int $offset = 1);
+    abstract public function increment(string $key, int $offset = 1): int|false;
 
     /**
      * {@inheritDoc}
      */
-    abstract public function decrement(string $key, int $offset = 1);
+    abstract public function decrement(string $key, int $offset = 1): int|false;
 
     /**
      * {@inheritDoc}
@@ -394,12 +377,12 @@ abstract class BaseHandler implements CacheInterface
      *
      * @throws InvalidArgumentException Si la valeur de la clé n'est pas valide.
      */
-    protected function _key($key): string
+    protected function key(string $key): string
     {
         $this->ensureValidKey($key);
 
         $prefix = '';
-        if ($this->_groupPrefix) {
+        if ($this->groupPrefix) {
             $prefix = hash('xxh128', implode('_', $this->groups()));
         }
         $key = preg_replace('/[\s]+/', '_', $key);
@@ -433,7 +416,7 @@ abstract class BaseHandler implements CacheInterface
         }
 
         if (is_int($ttl)) {
-            return max(0, $ttl);
+            return $ttl;
         }
 
         /** @var DateTime $datetime */
