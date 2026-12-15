@@ -60,6 +60,12 @@ return [
     'decorators' => [],
 
     /**
+     * Restreint les expressions conditionnelles du Parser aux variables, littéraux,
+     * opérateurs arithmétiques, de comparaison et logiques.
+     */
+    'restrict_parser_conditionals' => false,
+
+    /**
      * Sous-répertoire dans app/Views pour les remplacements de vues avec espace de noms.
      *
      * Les vues avec espace de noms seront recherchées dans :

@@ -17,7 +17,8 @@ return Expect::structure([
     'view_base'            => Expect::string(VIEW_PATH),
     'debug'                => Expect::anyOf(true, false, 'auto')->default('auto'),
     'shared'               => Expect::type('closure')->default(static fn (): array => []),
-    'decorators'           => Expect::listOf('string')->default([]),
+    'decorators'                   => Expect::listOf('string')->default([]),
+    'restrict_parser_conditionals' => Expect::bool(false),
     'app_overrides_folder' => Expect::string('overrides'),
     'adapters'             => Expect::structure([
         'native' => Expect::structure([

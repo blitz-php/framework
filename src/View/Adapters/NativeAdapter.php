@@ -110,7 +110,9 @@ class NativeAdapter extends AbstractAdapter
 
             $this->renderVars['cacheName'] = $cacheName;
 
-            if ($output = cache($this->renderVars['cacheName'])) {
+            $output = cache($this->renderVars['cacheName']);
+
+            if (is_string($output) && $output !== '') {
                 $this->logPerformance($this->renderVars['start'], microtime(true), $this->renderVars['view']);
 
                 return $output;
@@ -130,8 +132,11 @@ class NativeAdapter extends AbstractAdapter
             ob_start();
             include $this->renderVars['file'];
 
-            return ob_get_clean() ?: '';
+            return (string) ob_get_clean();
         })();
+
+        // Récupérer les variables actuelles immédiatement après l'inclusion
+        $this->renderVars = $renderVars;
 
         // Lors de l'utilisation de mises en page, les données ont déjà été stockées
         // dans $this->sections, et aucune autre sortie valide
@@ -140,13 +145,21 @@ class NativeAdapter extends AbstractAdapter
             $layoutView   = $this->layout;
             $this->layout = null;
             // Enregistrer les variables actuelles
-            $renderVars = $this->renderVars;
-            $output     = $this->render($layoutView, array_merge($options ?? [], ['viewPath' => LAYOUT_PATH]), $saveData);
+            $renderVars       = $this->renderVars;
+            $output           = $this->render($layoutView, array_merge($options ?? [], ['viewPath' => LAYOUT_PATH]), $saveData);
+            $this->renderVars = $renderVars;
         }
+
+        $output = $this->decorate($output);
 
         $this->logPerformance($this->renderVars['start'], microtime(true), $this->renderVars['view']);
 
-        if ($this->debug && (! isset($options['debug']) || $options['debug'] === true) && in_array(ViewsCollector::class, config('toolbar.collectors'), true)) {
+        if (
+            $this->debug
+            && (! isset($options['debug']) || $options['debug'] === true)
+            && config('toolbar.show_debugbar', true)
+            && in_array(ViewsCollector::class, config('toolbar.collectors', []), true)
+        ) {
             // Nettoyer nos noms de chemins pour les rendre un peu plus propres
             $this->renderVars['file'] = clean_path($this->renderVars['file']);
             $this->renderVars['file'] = ++$this->viewsCount . ' ' . $this->renderVars['file'];
@@ -155,17 +168,12 @@ class NativeAdapter extends AbstractAdapter
                 . '<!-- DEBUG-VIEW ENDED ' . $this->renderVars['file'] . ' -->' . PHP_EOL;
         }
 
-        $output = $this->decorate($output);
-
         // Faut-il mettre en cache ?
         if (isset($this->renderVars['options']['cache'])) {
             cache()->write($this->renderVars['cacheName'], $output, (int) $this->renderVars['options']['cache']);
         }
 
         $this->tempData = null;
-
-        // Récupère les variables actuelles
-        $this->renderVars = $renderVars;
 
         return $output;
     }
@@ -179,12 +187,13 @@ class NativeAdapter extends AbstractAdapter
         $saveData ??= $this->saveData;
         $this->prepareTemplateData($saveData);
 
-        $output = (function (string $view): string {
+        $output = (function (string ...$view): string {
+            $view = $view[0];
             extract($this->tempData);
             ob_start();
-            eval('?>' . $view);
+            eval('?>' . func_get_arg(0));
 
-            return ob_get_clean() ?: '';
+            return (string) ob_get_clean();
         })($view);
 
         $this->logPerformance($start, microtime(true), $this->excerpt($view));
@@ -198,7 +207,7 @@ class NativeAdapter extends AbstractAdapter
      */
     public function excerpt(string $string, int $length = 20): string
     {
-        return (strlen($string) > $length) ? substr($string, 0, $length - 3) . '...' : $string;
+        return (mb_strlen($string) > $length) ? mb_substr($string, 0, $length - 3) . '...' : $string;
     }
 
     /**
@@ -274,7 +283,7 @@ class NativeAdapter extends AbstractAdapter
     }
 
     /**
-     * @deprecated use extends instead
+     * @deprecated Utiliser extends() à la place.
      */
     public function extend(string $layout)
     {
@@ -325,7 +334,7 @@ class NativeAdapter extends AbstractAdapter
         $contents = ob_get_clean();
 
         if ($this->sectionStack === []) {
-            throw new RuntimeException('View themes, no current section.');
+            throw new RuntimeException('Thèmes de vue : aucune section en cours.');
         }
 
         $section = array_pop($this->sectionStack);

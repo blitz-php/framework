@@ -47,4 +47,9 @@ class ViewException extends FrameworkException
     {
         return new static(lang('View.invalidDecoratorClass', [$className]));
     }
+
+    public static function restrictedConditional(string $tag): static
+    {
+        return new static(lang('View.restrictedConditional', [$tag]));
+    }
 }
