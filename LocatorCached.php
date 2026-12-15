@@ -44,7 +44,7 @@ final class LocatorCached implements LocatorInterface
     /**
      * Constructor
      */
-    public function __construct(private readonly Locator $locator, private CacheInterface $cacheHandler)
+    public function __construct(private readonly Locator $locator, private readonly CacheInterface $cacheHandler)
     {
         $this->loadCache();
     }
@@ -75,6 +75,7 @@ final class LocatorCached implements LocatorInterface
      */
     public function deleteCache(): void
     {
+        $this->cache        = [];
         $this->cacheUpdated = false;
         $this->cacheHandler->delete($this->cacheKey);
     }
@@ -82,7 +83,7 @@ final class LocatorCached implements LocatorInterface
     /**
      * {@inheritDoc}
      */
-    public function findQualifiedNameFromPath(string $path)
+    public function findQualifiedNameFromPath(string $path): false|string
     {
         if (isset($this->cache['findQualifiedNameFromPath'][$path])) {
             return $this->cache['findQualifiedNameFromPath'][$path];
@@ -171,14 +172,16 @@ final class LocatorCached implements LocatorInterface
      */
     public function locateFile(string $file, ?string $folder = null, string $ext = 'php'): false|string
     {
-        if (isset($this->cache['locateFile'][$file][$folder][$ext])) {
-            return $this->cache['locateFile'][$file][$folder][$ext];
+        $folderKey = $folder ?? '';
+
+        if (isset($this->cache['locateFile'][$file][$folderKey][$ext])) {
+            return $this->cache['locateFile'][$file][$folderKey][$ext];
         }
 
         $files = $this->locator->locateFile($file, $folder, $ext);
 
-        $this->cache['locateFile'][$file][$folder][$ext] = $files;
-        $this->cacheUpdated                              = true;
+        $this->cache['locateFile'][$file][$folderKey][$ext] = $files;
+        $this->cacheUpdated                                 = true;
 
         return $files;
     }

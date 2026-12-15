@@ -139,21 +139,10 @@ class Locator implements LocatorInterface
         $files = [];
 
         foreach ($this->getNamespaces() as $namespace) {
-            $fullPath = $namespace['path'] . $path;
-            $fullPath = realpath($fullPath) ?: $fullPath;
-
-            if (! is_dir($fullPath)) {
-                continue;
-            }
-
-            $tempFiles = Helper::getFilenames($fullPath, true, false, false);
-
-            if ($tempFiles !== []) {
-                $files = array_merge($files, $tempFiles);
-            }
+            $files = array_merge($files, Helper::getFilenames($namespace['path'] . $path, true, false, false));
         }
 
-        return array_unique($files);
+        return array_values(array_unique($files));
     }
 
     /**
@@ -186,7 +175,7 @@ class Locator implements LocatorInterface
             }
         }
 
-        return array_unique($files);
+        return array_values(array_unique($files));
     }
 
     /**
@@ -211,10 +200,11 @@ class Locator implements LocatorInterface
 
             if ((isset($tokens[$i - 2][1]) && ($tokens[$i - 2][1] === 'phpnamespace' || $tokens[$i - 2][1] === 'namespace')) || ($dlm && $tokens[$i - 1][0] === T_NS_SEPARATOR && $token[0] === T_STRING)) {
                 if (! $dlm) {
-                    $namespace = 0;
+                    $namespace = '';
                 }
+
                 if (isset($token[1])) {
-                    $namespace = $namespace ? $namespace . '\\' . $token[1] : $token[1];
+                    $namespace = $namespace !== '' ? $namespace . '\\' . $token[1] : $token[1];
                     $dlm       = true;
                 }
             } elseif ($dlm && ($token[0] !== T_NS_SEPARATOR) && ($token[0] !== T_STRING)) {
@@ -268,6 +258,7 @@ class Locator implements LocatorInterface
                     );
 
                 // Retirons l'extension du fichier (.php)
+                /** @var class-string $className */
                 $className = mb_substr($className, 0, -4);
 
                 if (in_array($className, $this->invalidClassnames, true)) {
