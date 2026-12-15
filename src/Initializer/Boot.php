@@ -27,12 +27,18 @@ use BlitzPHP\Router\Dispatcher;
  * @method static int  console(array $paths, string $path_config_file)                                            Démarre l'application en mode console
  * @method static int  klinge(array $paths, string $path_config_file) Démarre l'application en mode klinge (CLI)
  * @method static void test(array $paths, string $path_config_file)                                               Démarre l'application en mode test
- * @method static int  web(array $paths, string $path_config_file)                                                Démarre l'application en mode web
+ * @method static int        web(array $paths, string $path_config_file)                                                Démarre l'application en mode web
+ * @method static Dispatcher worker(array $paths, string $path_config_file)                                             Démarre l'application en mode worker (FrankenPHP)
  *
  * @codeCoverageIgnore
  */
 class Boot
 {
+    /**
+     * Whether the application was booted by `bootWorker()`.
+     */
+    private static bool $workerMode = false;
+
     /**
      * Tableau des chemins de l'application
      *
@@ -84,7 +90,7 @@ class Boot
      */
     public static function __callStatic(string $name, array $arguments = [])
     {
-        if (! in_array($name, ['web', 'console', 'klinge', 'test'], true)) {
+        if (! in_array($name, ['web', 'console', 'klinge', 'test', 'worker'], true)) {
             throw new BadFunctionCallException("Méthode {$name} non trouvée");
         }
 
@@ -123,6 +129,44 @@ class Boot
         // Termine l'application, en définissant le code de sortie pour les applications
         // basées sur CLI qui pourraient surveiller ce code.
         return EXIT_SUCCESS;
+    }
+
+    /**
+     * Bootstrap pour le mode worker FrankenPHP.
+     *
+     * Cette méthode effectue une initialisation unique pour le mode worker,
+     * en chargeant tout et en retournant l'instance Dispatcher.
+     *
+     * @used-by `public/frankenphp-worker.php`
+     */
+    public function bootWorker(): Dispatcher
+    {
+        self::$workerMode = true;
+
+        $this->definePathConstants();
+        $this->loadConstants();
+
+        $this->loadDotEnv();
+        $this->loadCommonFunctions();
+        $this->loadEnvironmentBootstrap();
+        $this->loadAutoloader();
+
+        $this->initializeKint();
+        $this->setupApplication();
+
+        $this->checkOptimizationsForWorker();
+
+        return $this->initializeDispatcher();
+    }
+
+    /**
+     * Indique si l'application s'exécute en mode worker FrankenPHP.
+     *
+     * @internal
+     */
+    public static function isWorkerMode(): bool
+    {
+        return self::$workerMode;
     }
 
     /**
@@ -405,6 +449,18 @@ class Boot
         locale_set_default($config->locale ?? 'en');
         date_default_timezone_set($config->timezone ?? 'UTC');
         ini_set('default_charset', strtoupper($config->charset));
+    }
+
+    protected function checkOptimizationsForWorker(): void
+    {
+        $optimize = (object) config('optimize');
+
+        if (($optimize->config_cache_enabled ?? false) || ($optimize->locator_cache_enabled ?? false)) {
+            echo 'Les paramètres d\'optimisation (config_cache_enabled, locator_cache_enabled) '
+                . 'doivent être désactivés dans Config\\optimize en mode Worker.';
+
+            exit(EXIT_ERROR);
+        }
     }
 
     /**

@@ -136,9 +136,21 @@ class BaseServices
     }
 
     /**
+     * Vérifie si une instance de service a été créée.
+     *
+     * @param string $key Identifiant de l'entrée à vérifier.
+     *
+     * @return bool `true` si l'instance du service existe, `false` au cas contraire.
+     */
+    public static function has(string $key): bool
+    {
+        return isset(static::$instances[$key]);
+    }
+
+    /**
      * Définit une entrée
      */
-    public static function set(string $key, object $value)
+    public static function set(string $key, object $value): void
     {
         $name = self::serviceName($key);
 
@@ -210,8 +222,29 @@ class BaseServices
      */
     public static function injectMock(string $name, object $mock): void
     {
-        static::$instances[$name]         = $mock;
-        static::$mocks[strtolower($name)] = $mock;
+        $name                     = strtolower($name);
+        static::$instances[$name] = $mock;
+        static::$mocks[$name]     = $mock;
+    }
+
+    /**
+     * Rétablit la connexion au cache en mode « worker » au début d'une requête.
+     * Vérifie si la connexion au cache est active et la rétablit si nécessaire.
+     *
+     * Cette fonction doit être appelée au début de chaque requête en mode « worker »,
+     * avant l'exécution de l'application.
+     */
+    public static function reconnectCacheForWorkerMode(): void
+    {
+        if (! isset(static::$instances['cache'])) {
+            return;
+        }
+
+        $cache = static::$instances['cache'];
+
+        if (! $cache->ping()) {
+            $cache->reconnect();
+        }
     }
 
     /**
@@ -231,6 +264,33 @@ class BaseServices
     }
 
     /**
+     * Réinitialise tous les services, à l'exception de ceux figurant dans la liste persistante.
+     * Utilisé en mode « worker » pour préserver les services dont l'initialisation est coûteuse.
+     *
+     * Appelé à la FIN de chaque requête pour nettoyer l'état.
+     */
+    public static function resetForWorkerMode(object $config): void
+    {
+        // Réinitialiser les simulacres (uniquement à des fins de test ; la réinitialisation ne présente aucun risque)
+        static::$mocks = [];
+
+        // Réinitialiser les fabriques
+        static::$factories = [];
+
+        // Traiter chaque instance de service
+        $persistentInstances = [];
+
+        foreach (static::$instances as $serviceName => $service) {
+            // Enregistrer les services dans la liste persistante
+            if (in_array($serviceName, $config->persistent_services, true)) {
+                $persistentInstances[$serviceName] = $service;
+            }
+        }
+
+        static::$instances = $persistentInstances;
+    }
+
+    /**
      * Réinitialise toutes les instances fictives et partagées pour un seul service.
      *
      * @testTag disponible uniquement pour le code de test
@@ -241,6 +301,15 @@ class BaseServices
             $n = strtolower($n);
             unset(static::$mocks[$n], static::$instances[$n]);
         }
+    }
+
+    /**
+     * Resets the service cache.
+     */
+    public static function resetServicesCache(): void
+    {
+        self::$serviceNames = [];
+        static::$discovered = false;
     }
 
     /**

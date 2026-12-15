@@ -35,6 +35,8 @@ use BlitzPHP\Validation\ErrorBag;
 use Closure;
 use Exception;
 use InvalidArgumentException;
+use Kint\Kint;
+use Kint\Renderer\RichRenderer;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use stdClass;
@@ -180,6 +182,28 @@ class Dispatcher
         }
 
         return $controller;
+    }
+
+    /**
+     * Réinitialise l'état spécifique à la requête pour le mode worker.
+     */
+    public function resetForWorkerMode(): void
+    {
+        $this->request    = null;
+        $this->response   = null;
+        $this->router     = null;
+        $this->controller = null;
+        $this->method     = null;
+        $this->output     = null;
+
+        $this->startTime = null;
+        $this->totalTime = 0;
+
+        if (! is_online() && class_exists(Kint::class, false)) {
+            RichRenderer::$js_nonce         = null;
+            RichRenderer::$css_nonce        = null;
+            RichRenderer::$needs_pre_render = true;
+        }
     }
 
     /**
