@@ -83,11 +83,11 @@ class CookieManager implements CookieManagerInterface
      */
     public function get(string $name, array $options = []): ?Cookie
     {
-        if (! array_key_exists($name, $_COOKIE) || empty($value = $_COOKIE[$name])) {
+        if (! array_key_exists($name, $_COOKIE) || $_COOKIE[$name] === '' || $_COOKIE[$name] === null) {
             return null;
         }
 
-        return $this->make($name, $value, 0, $options);
+        return $this->make($name, $_COOKIE[$name], 0, $options);
     }
 
     /**
@@ -101,14 +101,14 @@ class CookieManager implements CookieManagerInterface
     /**
      * Définissez le chemin et le domaine par défaut du gestionnaire.
      */
-    public function setDefaultPathAndDomain(string $path, string $domain, bool $secure = false, bool $httponly = true, ?string $samesite = null): static
+    public function setDefaultPathAndDomain(string $path, ?string $domain, bool $secure = false, bool $httponly = true, ?string $samesite = null): static
     {
         [$this->path, $this->domain, $this->secure, $this->httponly, $this->samesite] = [$path, $domain, $secure, $httponly, $samesite];
 
         return $this;
     }
 
-    public function setDefaults(array $defaults): self
+    public function setDefaults(array $defaults): static
     {
         foreach ($defaults as $k => $v) {
             if (property_exists($this, $k)) {

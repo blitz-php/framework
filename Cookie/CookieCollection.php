@@ -24,6 +24,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Traversable;
+use TypeError;
 
 /**
  * Fournit une collection immuable d'objets cookies.
@@ -42,6 +43,13 @@ class CookieCollection implements IteratorAggregate, Countable
      * @var array<string, CookieInterface>
      */
     protected array $cookies = [];
+
+    /**
+     * Domaines des cookies reçus sans attribut Domain explicite, indexés par identifiant de cookie.
+     *
+     * @var array<string, string>
+     */
+    protected array $hostOnlyDomains = [];
 
     /**
      * Constructeur
@@ -66,19 +74,45 @@ class CookieCollection implements IteratorAggregate, Countable
     public static function createFromHeader(array $headers, array $defaults = []): static
     {
         $cookies = [];
-
-        foreach ($headers as $header) {
+        $hostOnlyDomains = [];
+        $sourceDomain = isset($defaults['domain']) ? static::normalizeDomain($defaults['domain']) : null;
+        if ($sourceDomain !== null) {
+            $defaults['domain'] = '';
+        }
+        foreach ($headers as $value) {
             try {
-                $cookies[] = Cookie::createFromHeaderString($header, $defaults);
-            } catch (Exception $e) {
-                // Log l'erreur mais continue avec les autres cookies valides
-                /* Helpers::triggerWarning(
-                    sprintf('CookieCollection: Impossible de parser l\'en-tête cookie - %s', $e->getMessage())
-                ); */
+                $cookie = Cookie::createFromHeaderString($value, $defaults);
+                $domainMatch = true;
+                $hostOnly = false;
+                if ($sourceDomain) {
+                    $hostOnly = $cookie->getDomain() === '';
+                    $cookieDomain = $hostOnly ? $sourceDomain : static::normalizeDomain($cookie->getDomain());
+                    $cookie = $cookie->withDomain($cookieDomain);
+                    $domainMatch = $cookieDomain === $sourceDomain || (
+                        filter_var(trim($sourceDomain, '[]'), FILTER_VALIDATE_IP) === false &&
+                        str_ends_with($sourceDomain, ".{$cookieDomain}")
+                    );
+                    if (!str_starts_with($cookie->getPath(), '/')) {
+                        $cookie = $cookie->withPath($defaults['path'] ?? '/');
+                    }
+                }
+                if ($domainMatch) {
+                    $cookies[] = $cookie;
+                    if ($hostOnly) {
+                        $hostOnlyDomains[$cookie->getId()] = $sourceDomain;
+                    } else {
+                        unset($hostOnlyDomains[$cookie->getId()]);
+                    }
+                }
+            } catch (Exception|TypeError) {
+                // @mago-expect lint:no-empty-catch-clause Ne pas échouer sur des cookies invalides
             }
         }
 
-        return new static($cookies);
+        $collection = new static($cookies);
+        $collection->hostOnlyDomains = $hostOnlyDomains;
+
+        return $collection;
     }
 
     /**
@@ -122,6 +156,7 @@ class CookieCollection implements IteratorAggregate, Countable
     {
         $new                            = clone $this;
         $new->cookies[$cookie->getId()] = $cookie;
+        unset($new->hostOnlyDomains[$cookie->getId()]);
 
         return $new;
     }
@@ -142,6 +177,7 @@ class CookieCollection implements IteratorAggregate, Countable
                 );
             }
             $new->cookies[$cookie->getId()] = $cookie;
+            unset($new->hostOnlyDomains[$cookie->getId()]);
         }
 
         return $new;
@@ -234,7 +270,7 @@ class CookieCollection implements IteratorAggregate, Countable
 
         foreach ($new->cookies as $id => $cookie) {
             if (mb_strtolower($cookie->getName()) === $name) {
-                unset($new->cookies[$id]);
+                unset($new->cookies[$id], $new->hostOnlyDomains[$id]);
             }
         }
 
@@ -255,7 +291,7 @@ class CookieCollection implements IteratorAggregate, Countable
 
             foreach ($new->cookies as $id => $cookie) {
                 if (mb_strtolower($cookie->getName()) === $name) {
-                    unset($new->cookies[$id]);
+                    unset($new->cookies[$id], $new->hostOnlyDomains[$id]);
                 }
             }
         }
@@ -272,17 +308,25 @@ class CookieCollection implements IteratorAggregate, Countable
      */
     public function filter(string $scheme, string $host, string $path): static
     {
-        $matchingCookies = $this->findMatchingCookies($scheme, $host, $path);
+        $now             = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $cookies         = [];
+        $hostOnlyDomains = [];
 
-        foreach ($matchingCookies as $name => $value) {
-            $cookie = $this->find($name);
-            if ($cookie !== null) {
-                $cookies[] = $cookie;
+        foreach ($this->cookies as $id => $cookie) {
+            if (! $this->isCookieMatching($cookie, $scheme, $host, $path, $now)) {
+                continue;
+            }
+
+            $cookies[] = $cookie;
+            if (isset($this->hostOnlyDomains[$id])) {
+                $hostOnlyDomains[$id] = $this->hostOnlyDomains[$id];
             }
         }
 
-        return new static($cookies);
+        $filtered                  = new static($cookies);
+        $filtered->hostOnlyDomains = $hostOnlyDomains;
+
+        return $filtered;
     }
 
     /**
@@ -379,7 +423,7 @@ class CookieCollection implements IteratorAggregate, Countable
         $cookiePairs = [];
 
         foreach ($cookies as $name => $value) {
-            $cookie = sprintf('%s=%s', rawurlencode($name), rawurlencode($value));
+            $cookie = sprintf('%s=%s', rawurlencode((string) $name), rawurlencode($value));
 
             // Vérification de la longueur du cookie (RFC 6265)
             if (strlen($cookie) > 4096) {
@@ -436,13 +480,18 @@ class CookieCollection implements IteratorAggregate, Countable
             return false;
         }
 
-        // Vérification du domaine
-        if (! $this->isDomainMatching($cookie->getDomain(), $host)) {
+        // Vérification de l'expiration
+        if ($cookie->isExpired($now)) {
             return false;
         }
 
-        // Vérification de l'expiration
-        return ! ($cookie->isExpired($now));
+        $host = static::normalizeDomain($host);
+        if (isset($this->hostOnlyDomains[$cookie->getId()]) && $host !== $this->hostOnlyDomains[$cookie->getId()]) {
+            return false;
+        }
+
+        // Vérification du domaine
+        return $this->isDomainMatching($cookie->getDomain(), $host);
     }
 
     /**
@@ -450,7 +499,9 @@ class CookieCollection implements IteratorAggregate, Countable
      */
     protected function isPathMatching(string $cookiePath, string $requestPath): bool
     {
-        return str_starts_with($requestPath, $cookiePath);
+        $prefix = str_ends_with($cookiePath, '/') ? $cookiePath : $cookiePath . '/';
+
+        return $requestPath === $cookiePath || str_starts_with($requestPath, $prefix);
     }
 
     /**
@@ -458,20 +509,14 @@ class CookieCollection implements IteratorAggregate, Countable
      */
     protected function isDomainMatching(string $cookieDomain, string $requestHost): bool
     {
-        // Domaine exact
-        if ($cookieDomain === $requestHost) {
-            return true;
+        $cookieDomain = static::normalizeDomain($cookieDomain);
+        $requestHost  = static::normalizeDomain($requestHost);
+
+        if ($cookieDomain === '') {
+            return $requestHost === '';
         }
 
-        // Domaine avec sous-domaines
-        if (str_starts_with($cookieDomain, '.')) {
-            $domain  = ltrim($cookieDomain, '.');
-            $pattern = '/' . preg_quote($domain, '/') . '$/';
-
-            return (bool) preg_match($pattern, $requestHost);
-        }
-
-        return false;
+        return $requestHost === $cookieDomain || str_ends_with($requestHost, ".{$cookieDomain}");
     }
 
     /**
@@ -479,20 +524,27 @@ class CookieCollection implements IteratorAggregate, Countable
      */
     public function addFromResponse(ResponseInterface $response, RequestInterface $request): static
     {
-        $uri  = $request->getUri();
-        $host = $uri->getHost();
-        $path = $uri->getPath() ?: '/';
+        $uri         = $request->getUri();
+        $host        = static::normalizeDomain($uri->getHost());
+        $path        = $uri->getPath() ?: '/';
+        $separator   = strrpos($path, '/');
+        $defaultPath = $separator === false || $separator === 0 ? '/' : substr($path, 0, $separator);
 
         $responseCookies = static::createFromHeader(
             $response->getHeader('Set-Cookie'),
-            ['domain' => $host, 'path' => $path]
+            ['domain' => $host, 'path' => $defaultPath]
         );
 
         $new = clone $this;
 
         // Ajoute ou remplace les cookies de la réponse
         foreach ($responseCookies as $cookie) {
-            $new->cookies[$cookie->getId()] = $cookie;
+            $id                = $cookie->getId();
+            $new->cookies[$id] = $cookie;
+            unset($new->hostOnlyDomains[$id]);
+            if (isset($responseCookies->hostOnlyDomains[$id])) {
+                $new->hostOnlyDomains[$id] = $responseCookies->hostOnlyDomains[$id];
+            }
         }
 
         // Supprime les cookies expirés
@@ -506,7 +558,8 @@ class CookieCollection implements IteratorAggregate, Countable
      */
     protected function removeExpiredCookies(string $host, string $path): void
     {
-        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $now  = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $host = static::normalizeDomain($host);
 
         foreach ($this->cookies as $id => $cookie) {
             if (! $cookie->isExpired($now)) {
@@ -516,7 +569,7 @@ class CookieCollection implements IteratorAggregate, Countable
             // Vérifie que le cookie appartient au domaine/path actuel
             if ($this->isDomainMatching($cookie->getDomain(), $host)
                 && $this->isPathMatching($cookie->getPath(), $path)) {
-                unset($this->cookies[$id]);
+                unset($this->cookies[$id], $this->hostOnlyDomains[$id]);
             }
         }
     }
@@ -530,6 +583,10 @@ class CookieCollection implements IteratorAggregate, Countable
 
         foreach ($other->cookies as $id => $cookie) {
             $new->cookies[$id] = $cookie;
+            unset($new->hostOnlyDomains[$id]);
+            if (isset($other->hostOnlyDomains[$id])) {
+                $new->hostOnlyDomains[$id] = $other->hostOnlyDomains[$id];
+            }
         }
 
         return $new;
@@ -540,16 +597,23 @@ class CookieCollection implements IteratorAggregate, Countable
      */
     public function withoutExpired(): static
     {
-        $now          = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $validCookies = [];
+        $now             = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $validCookies    = [];
+        $hostOnlyDomains = [];
 
-        foreach ($this->cookies as $cookie) {
+        foreach ($this->cookies as $id => $cookie) {
             if (! $cookie->isExpired($now)) {
                 $validCookies[] = $cookie;
+                if (isset($this->hostOnlyDomains[$id])) {
+                    $hostOnlyDomains[$id] = $this->hostOnlyDomains[$id];
+                }
             }
         }
 
-        return new static($validCookies);
+        $collection                  = new static($validCookies);
+        $collection->hostOnlyDomains = $hostOnlyDomains;
+
+        return $collection;
     }
 
     /**
@@ -576,5 +640,30 @@ class CookieCollection implements IteratorAggregate, Countable
         $names = $this->getNames();
 
         return sprintf('CookieCollection(%d cookies: %s)', count($this), implode(', ', $names));
+    }
+
+    /**
+     * Utilise la même représentation ASCII pour le stockage et la recherche de cookies.
+     *
+     * @param string $domain L'hôte de l'URI ou le domaine du cookie.
+     */
+    protected static function normalizeDomain(string $domain): string
+    {
+        $domain = ltrim(strtolower($domain), '.');
+
+        if ($domain === '') {
+            return '';
+        }
+
+        $host = parse_url('http://' . $domain, PHP_URL_HOST) ?: $domain;
+
+        if (function_exists('idn_to_ascii') && preg_match('/[^\x20-\x7E]/', $host) === 1) {
+            $ascii = idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
+            if ($ascii !== false) {
+                $host = $ascii;
+            }
+        }
+
+        return $host;
     }
 }
