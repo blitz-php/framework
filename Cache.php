@@ -13,11 +13,14 @@ namespace BlitzPHP\Cache;
 
 use ArrayAccess;
 use BackedEnum;
+use BadMethodCallException;
 use BlitzPHP\Cache\Handlers\BaseHandler;
 use BlitzPHP\Contracts\Cache\CacheInterface;
 use BlitzPHP\Contracts\Cache\RepositoryInterface;
 use BlitzPHP\Contracts\Event\EventInterface;
 use BlitzPHP\Contracts\Event\EventManagerInterface;
+use BlitzPHP\Contracts\Lock\LockInterface;
+use BlitzPHP\Contracts\Lock\LockProviderInterface;
 use BlitzPHP\Traits\Macroable;
 use BlitzPHP\Traits\Support\InteractsWithTime;
 use BlitzPHP\Utilities\DateTime\Date;
@@ -36,7 +39,7 @@ use UnitEnum;
  *
  * @credit <a href="http://www.laravel.com">Laravel - Illuminate\Cache\Repository</a>
  */
-class Cache implements ArrayAccess, RepositoryInterface
+class Cache implements ArrayAccess, LockProviderInterface, RepositoryInterface
 {
     use InteractsWithTime, Macroable {
         __call as macroCall;
@@ -56,6 +59,11 @@ class Cache implements ArrayAccess, RepositoryInterface
      * L'implémentation du gestionnaire d'événements.
      */
     protected ?EventManagerInterface $events = null;
+
+    /**
+     * Gestionnaire de verrous atomiques associé à ce dépôt de cache.
+     */
+    protected ?LockProviderInterface $lockManager = null;
 
     /**
      * Crée une nouvelle instance du dépôt de cache.
@@ -727,6 +735,106 @@ class Cache implements ArrayAccess, RepositoryInterface
     public function setEventManager(EventManagerInterface $events): void
     {
         $this->events = $events;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function lock(string $name, int $seconds = 0, ?string $owner = null): LockInterface
+    {
+        return $this->getLockManager()->lock($name, $seconds, $owner);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function restoreLock(string $name, string $owner, int $seconds = 0): LockInterface
+    {
+        return $this->getLockManager()->restoreLock($name, $owner, $seconds);
+    }
+
+    /**
+     * Exécute un callback en empêchant tout chevauchement d'exécution pour la clé donnée.
+     */
+    public function withoutOverlapping(string $key, callable $callback, int $lockFor = 0, int $waitFor = 10, ?string $owner = null): mixed
+    {
+        $manager = $this->getLockManager();
+
+        if (method_exists($manager, 'withoutOverlapping')) {
+            return $manager->withoutOverlapping($key, $callback, $lockFor, $waitFor, $owner);
+        }
+
+        return $manager->lock($key, $lockFor, $owner)->block($waitFor, $callback);
+    }
+
+    /**
+     * Retourne un limiteur de concurrence fluide pour la ressource donnée.
+     */
+    public function funnel(string $name): mixed
+    {
+        $manager = $this->getLockManager();
+
+        if (method_exists($manager, 'funnel')) {
+            return $manager->funnel($name);
+        }
+
+        if (class_exists(\BlitzPHP\Lock\ConcurrencyLimiterBuilder::class)) {
+            return new \BlitzPHP\Lock\ConcurrencyLimiterBuilder($manager, $name);
+        }
+
+        throw new BadMethodCallException('Le composant BlitzPHP\Lock est requis pour utiliser funnel().');
+    }
+
+    /**
+     * Définit explicitement le fournisseur de verrous associé à ce dépôt de cache.
+     */
+    public function setLockManager(LockProviderInterface $lockManager): static
+    {
+        $this->lockManager = $lockManager;
+
+        return $this;
+    }
+
+    /**
+     * Retourne (ou instancie à partir de la configuration du cache) le fournisseur de verrous.
+     */
+    public function getLockManager(): LockProviderInterface
+    {
+        if ($this->lockManager !== null) {
+            return $this->lockManager;
+        }
+
+        if (! class_exists(\BlitzPHP\Lock\LockManager::class)) {
+            throw new BadMethodCallException('Le composant BlitzPHP\Lock est requis pour utiliser les verrous sur le cache.');
+        }
+
+        $handler     = (string) ($this->config['handler'] ?? 'file');
+        $lockHandler = match ($handler) {
+            'dummy'                                  => 'null',
+            'array', 'file', 'memcached', 'redis'    => $handler,
+            default                                  => 'cache',
+        };
+
+        $lockConfig = [
+            'handler' => $lockHandler,
+            'prefix'  => $this->config['prefix'] ?? 'lock_',
+            'ttl'     => $this->config['ttl'] ?? 300,
+        ];
+
+        if ($lockHandler === 'cache') {
+            $handler = new \BlitzPHP\Lock\Handlers\CacheHandler($this->manager);
+            $handler->init($lockConfig);
+
+            return $this->lockManager = new \BlitzPHP\Lock\LockManager($lockConfig, $handler);
+        }
+
+        foreach (['file', 'memcached', 'redis'] as $section) {
+            if (isset($this->config[$section]) && is_array($this->config[$section])) {
+                $lockConfig[$section] = $this->config[$section];
+            }
+        }
+
+        return $this->lockManager = new \BlitzPHP\Lock\LockManager($lockConfig);
     }
 
     /**
