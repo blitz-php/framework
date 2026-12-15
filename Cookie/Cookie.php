@@ -18,6 +18,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use InvalidArgumentException;
+use JsonException;
 
 /**
  * Objet cookie pour créer un cookie et le transformer en valeur d'en-tête
@@ -92,7 +93,7 @@ class Cookie implements CookieInterface
      *
      * @see \BlitzPHP\Session\Cookie\Cookie::setDefaults()
      */
-    protected static $defaults = [
+    protected static array $defaults = [
         'expires'  => null,
         'path'     => '/',
         'domain'   => '',
@@ -128,19 +129,11 @@ class Cookie implements CookieInterface
 
         $this->setValue($value);
 
-        // Utilisation des valeurs par défaut si non spécifiées
-        $this->path     = $path ?? static::$defaults['path'];
         $this->domain   = $domain ?? static::$defaults['domain'];
-        $this->secure   = $secure ?? static::$defaults['secure'];
         $this->httpOnly = $httpOnly ?? static::$defaults['httponly'];
-
-        // Validation SameSite
-        if ($sameSite === null) {
-            $this->sameSite = static::$defaults['samesite'];
-        } else {
-            $this->validateSameSiteValue($sameSite);
-            $this->sameSite = $sameSite;
-        }
+        $this->path     = $path ?? static::$defaults['path'];
+        $this->secure   = $secure ?? static::$defaults['secure'];
+        $this->sameSite = static::resolveSameSite($sameSite ?? static::$defaults['samesite']);
 
         // Gestion du fuseau horaire pour l'expiration
         $this->expiresAt = $this->normalizeExpiration($expiresAt);
@@ -177,10 +170,10 @@ class Cookie implements CookieInterface
     public static function setDefaults(array $options): void
     {
         if (isset($options['expires'])) {
-            $options['expires'] = static::createDateTimeInstance($options['expires']);
+            $options['expires'] = static::dateTimeInstance($options['expires']);
         }
         if (isset($options['samesite'])) {
-            static::validateSameSiteValue($options['samesite']);
+            $options['samesite'] = static::resolveSameSite($options['samesite']);
         }
 
         static::$defaults = $options + static::$defaults;
@@ -196,11 +189,11 @@ class Cookie implements CookieInterface
     public static function create(string $name, $value, array $options = []): static
     {
         $options += static::$defaults;
-        $options['expires'] = static::createDateTimeInstance($options['expires']);
+        $options['expires'] = static::dateTimeInstance($options['expires']);
 
         return new static(
             $name,
-            $value ?: '',
+            $value,
             $options['expires'],
             $options['path'],
             $options['domain'],
@@ -213,20 +206,25 @@ class Cookie implements CookieInterface
     /**
      * Crée une instance DateTimeInterface à partir de différentes représentations
      */
-    protected static function createDateTimeInstance(DateTimeInterface|int|string|null $expires): ?DateTimeInterface
+    protected static function dateTimeInstance(DateTimeInterface|int|string|null $expires): ?DateTimeInterface
     {
         if ($expires === null) {
             return null;
         }
 
         if ($expires instanceof DateTimeInterface) {
+            if ($expires instanceof DateTime) {
+                $expires = clone $expires;
+            }
+
+            /**
+             * @phpstan-ignore-next-line
+             */
             return $expires->setTimezone(new DateTimeZone('GMT'));
         }
 
-        // Conversion des chaînes de date
         if (! is_numeric($expires)) {
-            $timestamp = strtotime($expires);
-            $expires   = $timestamp !== false ? $timestamp : null;
+            $expires = strtotime($expires) ?: null;
         }
 
         if ($expires !== null) {
@@ -257,7 +255,11 @@ class Cookie implements CookieInterface
             $data      = static::processCookieAttribute($data, $attribute);
         }
 
-        return static::create($data['name'], $data['value'], $data);
+        $name  = $data['name'];
+        $value = $data['value'];
+        unset($data['name'], $data['value']);
+
+        return static::create($name, $value, $data);
     }
 
     /**
@@ -289,7 +291,7 @@ class Cookie implements CookieInterface
 
         return [
             'key'   => strtolower(trim($key)),
-            'value' => trim($value),
+            'value' => is_string($value) ? trim($value) : $value,
         ];
     }
 
@@ -304,8 +306,12 @@ class Cookie implements CookieInterface
                 break;
 
             case 'samesite':
-                if (in_array($attribute['value'], CookieInterface::SAMESITE_VALUES, true)) {
-                    $data['samesite'] = $attribute['value'];
+                if (is_string($attribute['value'])) {
+                    try {
+                        $data['samesite'] = static::resolveSameSite($attribute['value']);
+                    } catch (InvalidArgumentException) {
+                        // Ignore les valeurs SameSite invalides lors de l'analyse des en-têtes
+                    }
                 }
                 break;
 
@@ -536,7 +542,14 @@ class Cookie implements CookieInterface
     public function withExpires(mixed $expires): static
     {
         if (! $expires instanceof DateTimeInterface) {
-            $expires = static::createDateTimeInstance($expires);
+            $expires = static::dateTimeInstance($expires);
+        }
+
+        if ($expires === null) {
+            $new            = clone $this;
+            $new->expiresAt = null;
+
+            return $new;
         }
 
         return $this->withExpiry($expires);
@@ -626,14 +639,27 @@ class Cookie implements CookieInterface
      */
     public function withSameSite(?string $sameSite): static
     {
-        if ($sameSite !== null) {
-            $this->validateSameSiteValue($sameSite);
-        }
-
         $new           = clone $this;
-        $new->sameSite = $sameSite;
+        $new->sameSite = static::resolveSameSite($sameSite);
 
         return $new;
+    }
+
+    /**
+     * Résout et valide la valeur de l'attribut SameSite.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected static function resolveSameSite(?string $sameSite): ?string
+    {
+        if ($sameSite === null || $sameSite === '') {
+            return null;
+        }
+
+        $normalized = ucfirst(strtolower($sameSite));
+        static::validateSameSiteValue($normalized);
+
+        return $normalized;
     }
 
     /**
@@ -641,11 +667,11 @@ class Cookie implements CookieInterface
      *
      * @throws InvalidArgumentException
      */
-    protected static function validateSameSiteValue(string $sameSite)
+    protected static function validateSameSiteValue(string $sameSite): void
     {
         if (! in_array($sameSite, CookieInterface::SAMESITE_VALUES, true)) {
             throw new InvalidArgumentException(
-                'Samesite value must be either of: ' . implode(', ', CookieInterface::SAMESITE_VALUES)
+                'La valeur SameSite doit être l\'une des suivantes : ' . implode(', ', CookieInterface::SAMESITE_VALUES)
             );
         }
     }
@@ -655,7 +681,13 @@ class Cookie implements CookieInterface
      */
     public function check(string $path): bool
     {
-        return Arr::check($this->getExpandedValue(), $path);
+        $value = $this->getExpandedValue();
+
+        if (! is_array($value)) {
+            return false;
+        }
+
+        return Arr::check($value, $path);
     }
 
     /**
@@ -665,11 +697,11 @@ class Cookie implements CookieInterface
     {
         $new = clone $this;
         if ($new->isExpanded === false) {
-            assert(is_string($new->value), '$value is not a string');
+            assert(is_string($new->value), '$value n\'est pas une chaîne');
             $new->value = $new->expandValue($new->value);
         }
 
-        assert(is_array($new->value), '$value is not an array');
+        assert(is_array($new->value), '$value n\'est pas un tableau');
         $new->value = Arr::insert($new->value, $path, $value);
 
         return $new;
@@ -682,11 +714,11 @@ class Cookie implements CookieInterface
     {
         $new = clone $this;
         if ($new->isExpanded === false) {
-            assert(is_string($new->value), '$value is not a array');
+            assert(is_string($new->value), '$value n\'est pas une chaîne');
             $new->value = $new->expandValue($new->value);
         }
 
-        assert(is_array($new->value), '$value is not a string');
+        assert(is_array($new->value), '$value n\'est pas un tableau');
         $new->value = Arr::remove($new->value, $path);
 
         return $new;
@@ -704,6 +736,10 @@ class Cookie implements CookieInterface
 
         if ($path === null) {
             return $value;
+        }
+
+        if (! is_array($value)) {
+            return null;
         }
 
         return Arr::get($value, $path);
@@ -761,7 +797,7 @@ class Cookie implements CookieInterface
     /**
      * Récupère la valeur développée (étend le JSON si nécessaire)
      */
-    protected function getExpandedValue(): array
+    protected function getExpandedValue(): array|string
     {
         if (! $this->isExpanded && is_string($this->value)) {
             $this->value = $this->expandValue($this->value);
@@ -773,7 +809,7 @@ class Cookie implements CookieInterface
     /**
      * Développe une chaîne en tableau
      */
-    protected function expandValue(string $string)
+    protected function expandValue(string $string): array|string
     {
         $this->isExpanded = true;
 
@@ -802,7 +838,7 @@ class Cookie implements CookieInterface
     /**
      * Développe l'ancien format de sérialisation
      */
-    protected function expandLegacyFormat(string $string)
+    protected function expandLegacyFormat(string $string): array|string
     {
         $array = [];
         $pairs = explode(',', $string);

@@ -41,7 +41,9 @@ class CookieValuePrefix
         $keys = is_string($keys) ? [$keys] : $keys;
 
         foreach ($keys as $key) {
-            $hasValidPrefix = str_starts_with($cookieValue, static::create($cookieName, $key));
+            $expected       = static::create($cookieName, $key);
+            $hasValidPrefix = strlen($cookieValue) >= strlen($expected)
+                && hash_equals($expected, substr($cookieValue, 0, strlen($expected)));
 
             if ($hasValidPrefix) {
                 return static::remove($cookieValue);
