@@ -35,7 +35,7 @@ interface CacheInterface extends PsrCacheInterface
      *
      * @return false|int Nouvelle valeur incrémentée, false sinon
      */
-    public function increment(string $key, int $offset = 1);
+    public function increment(string $key, int $offset = 1): int|false;
 
     /**
      * Décrémenter un nombre sous la clé et renvoyer la valeur décrémentée
@@ -44,7 +44,7 @@ interface CacheInterface extends PsrCacheInterface
      *
      * @return false|int Nouvelle valeur incrémentée, false sinon
      */
-    public function decrement(string $key, int $offset = 1);
+    public function decrement(string $key, int $offset = 1): int|false;
 
     /**
      * Efface toutes les valeurs appartenant au groupe nommé.

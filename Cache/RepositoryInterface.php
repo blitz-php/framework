@@ -39,17 +39,13 @@ interface RepositoryInterface extends CacheInterface
 
     /**
      * Incrémente la valeur d'un élément dans le cache.
-     *
-     * @return int|bool
      */
-    public function increment(UnitEnum|string $key, int $value = 1);
+    public function increment(UnitEnum|string $key, int $value = 1): int|false;
 
     /**
      * Décrémente la valeur d'un élément dans le cache.
-     *
-     * @return int|bool
      */
-    public function decrement(UnitEnum|string $key, int $value = 1);
+    public function decrement(UnitEnum|string $key, int $value = 1): int|false;
 
     /**
      * Stocke un élément dans le cache indéfiniment.
