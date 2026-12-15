@@ -15,6 +15,12 @@ use Psr\Log\LogLevel;
 return Expect::structure([
     'name'        => Expect::string(config('app.name', 'Application')),
     'date_format' => Expect::string('Y-m-d H:i:s'),
+    'context'     => Expect::structure([
+        'log_global'    => Expect::bool(false),
+        'log_context'   => Expect::bool(false),
+        'log_trace'     => Expect::bool(false),
+        'log_used_keys' => Expect::bool(false),
+    ]),
     'processors'  => Expect::listOf('string')->default(['web', 'introspection', 'hostname', 'psr']),
     'handlers'    => Expect::structure([
         'file' => Expect::structure([

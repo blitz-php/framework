@@ -14,6 +14,7 @@ namespace BlitzPHP\Container;
 use BlitzPHP\Cache\Cache;
 use BlitzPHP\Cache\ResponseCache;
 use BlitzPHP\Config\Config;
+use BlitzPHP\Context\Context;
 use BlitzPHP\Contracts\Cache\CacheInterface;
 use BlitzPHP\Contracts\Container\ContainerInterface;
 use BlitzPHP\Contracts\Event\EventManagerInterface;
@@ -132,6 +133,18 @@ class Services extends BaseServices
         }
 
         return new Container();
+    }
+
+    /**
+     * The Context class provides a way to store and retrieve static data throughout requests.
+     */
+    public static function context(bool $shared = true): Context
+    {
+        if ($shared) {
+            return static::sharedInstance('context');
+        }
+
+        return new Context();
     }
 
     /**

@@ -11,6 +11,8 @@
 
 namespace BlitzPHP\Debug;
 
+use BackedEnum;
+use DateTimeInterface;
 use InvalidArgumentException;
 use Monolog\Formatter\HtmlFormatter;
 use Monolog\Formatter\JsonFormatter;
@@ -38,10 +40,18 @@ use Psr\Log\LoggerTrait;
 use Psr\Log\LogLevel;
 use stdClass;
 use Stringable;
+use Throwable;
+use UnitEnum;
 
 class Logger implements LoggerInterface
 {
     use LoggerTrait;
+
+    /**
+     * Clé réservée sous laquelle les données du contexte global sont stockées
+     * dans le tableau de contexte des journaux lorsque `log_global` est activé.
+     */
+    public const GLOBAL_CONTEXT_KEY = '_blitz_context';
 
     /**
      * Options de configuration provenant de app/Config/log.php
@@ -67,10 +77,36 @@ class Logger implements LoggerInterface
      */
     private readonly MonologLogger $monolog;
 
+    /**
+     * Indique s'il faut journaliser le contexte global (`BlitzPHP\Context\Context`).
+     */
+    protected bool $logGlobalContext = false;
+
+    /**
+     * Indique s'il faut journaliser les données de contexte passées à chaque appel.
+     */
+    protected bool $logContext = false;
+
+    /**
+     * Indique s'il faut inclure la trace de pile lorsqu'un Throwable est dans le contexte.
+     */
+    protected bool $logContextTrace = false;
+
+    /**
+     * Indique s'il faut conserver les clés de contexte utilisées comme placeholders.
+     */
+    protected bool $logContextUsedKeys = false;
+
     public function __construct(array $config = [], bool $debug = BLITZ_DEBUG)
     {
         $config       = $config === [] ? config('log') : $config;
         $this->config = (object) $config;
+
+        $contextConfig            = (array) ($this->config->context ?? []);
+        $this->logGlobalContext   = (bool) ($contextConfig['log_global'] ?? $this->logGlobalContext);
+        $this->logContext         = (bool) ($contextConfig['log_context'] ?? $this->logContext);
+        $this->logContextTrace    = (bool) ($contextConfig['log_trace'] ?? $this->logContextTrace);
+        $this->logContextUsedKeys = (bool) ($contextConfig['log_used_keys'] ?? $this->logContextUsedKeys);
 
         $this->monolog = new MonologLogger(strtolower(str_replace(' ', '-', $this->config->name ?? 'application')));
 
@@ -96,6 +132,35 @@ class Logger implements LoggerInterface
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
+        $message = (string) $message;
+
+        $interpolatedKeys = array_keys(array_filter(
+            $context,
+            static fn ($key): bool => str_contains($message, '{' . $key . '}'),
+            ARRAY_FILTER_USE_KEY,
+        ));
+
+        $message = $this->interpolate($message, $context);
+
+        if ($this->logContext) {
+            if (! $this->logContextUsedKeys) {
+                foreach ($interpolatedKeys as $key) {
+                    unset($context[$key]);
+                }
+            }
+
+            $context = $this->normalizeContext($context);
+        } else {
+            $context = [];
+        }
+
+        if ($this->logGlobalContext) {
+            $globalContext = service('context')->getAll();
+            if ($globalContext !== []) {
+                $context[self::GLOBAL_CONTEXT_KEY] = $globalContext;
+            }
+        }
+
         $this->monolog->log($level, $message, $context);
 
         if ($this->cacheLogs) {
@@ -104,6 +169,104 @@ class Logger implements LoggerInterface
                 'msg'   => $message,
             ];
         }
+    }
+
+    /**
+     * Normalise les valeurs de contexte pour la journalisation structurée.
+     * Conformément à PSR-3, si une instance de Throwable est fournie dans la clé `exception`,
+     * elle est convertie en représentation tableau.
+     *
+     * @param array<string, mixed> $context
+     *
+     * @return array<string, mixed>
+     */
+    protected function normalizeContext(array $context): array
+    {
+        if (isset($context['exception']) && $context['exception'] instanceof Throwable) {
+            $value = $context['exception'];
+
+            $normalized = [
+                'class'   => $value::class,
+                'message' => $value->getMessage(),
+                'code'    => $value->getCode(),
+                'file'    => clean_path($value->getFile()),
+                'line'    => $value->getLine(),
+            ];
+
+            if ($this->logContextTrace) {
+                $normalized['trace'] = $value->getTraceAsString();
+            }
+
+            $context['exception'] = $normalized;
+        }
+
+        return $context;
+    }
+
+    /**
+     * Remplace les placeholders `{foo}` du message par les valeurs du contexte.
+     *
+     * @param array<string, mixed> $context
+     */
+    protected function interpolate(string $message, array $context = []): string
+    {
+        if ($context === [] || ! str_contains($message, '{')) {
+            return $message;
+        }
+
+        $replace = [];
+
+        foreach ($context as $key => $val) {
+            $placeholder = '{' . $key . '}';
+
+            if (! str_contains($message, $placeholder)) {
+                continue;
+            }
+
+            $replace[$placeholder] = $this->stringifyContextValue($key, $val);
+        }
+
+        return $replace === [] ? $message : strtr($message, $replace);
+    }
+
+    /**
+     * Convertit une valeur de contexte en chaîne sans lever d'erreur PHP.
+     */
+    protected function stringifyContextValue(int|string $key, mixed $value): string
+    {
+        if ($key === 'exception' && $value instanceof Throwable) {
+            return $value->getMessage() . ' ' . clean_path($value->getFile()) . ':' . $value->getLine();
+        }
+
+        if ($value === null || is_scalar($value)) {
+            return (string) $value;
+        }
+
+        if ($value instanceof DateTimeInterface) {
+            return $value->format($this->config->date_format ?? 'Y-m-d H:i:s');
+        }
+
+        if ($value instanceof UnitEnum) {
+            return $value instanceof BackedEnum ? (string) $value->value : $value->name;
+        }
+
+        if ($value instanceof Stringable) {
+            try {
+                return (string) $value;
+            } catch (Throwable) {
+                return '[object ' . $value::class . ']';
+            }
+        }
+
+        if (is_array($value)) {
+            return print_r($value, true);
+        }
+
+        if (is_object($value)) {
+            return '[object ' . $value::class . ']';
+        }
+
+        return '[' . get_debug_type($value) . ']';
     }
 
     /**

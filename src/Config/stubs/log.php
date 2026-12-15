@@ -29,6 +29,69 @@ return [
      */
     'date_format' => 'Y-m-d H:i:s',
 
+    'context' => [
+        /**
+         * --------------------------------------------------------------------------
+         * Journaliser le contexte global
+         * --------------------------------------------------------------------------
+         *
+         * Vous pouvez activer ou désactiver la journalisation des données du contexte global,
+         * provenant de la classe `BlitzPHP\Context\Context`.
+         * Ces données sont automatiquement incluses dans les journaux et peuvent être définies
+         * via la méthode `set()` de la classe Context. C'est utile pour inclure des informations
+         * supplémentaires dans vos journaux, comme les identifiants d'utilisateur, de requête, etc.
+         *
+         * **REMARQUE :** Cela **N'INCLUT PAS** les données marquées comme cachées via la méthode
+         * `setHidden()` de la classe Context.
+         *
+         * @var bool
+         */
+        'log_global' => false,
+
+        /**
+         * --------------------------------------------------------------------------
+         * Journaliser les données de contexte par appel
+         * --------------------------------------------------------------------------
+         *
+         * Lorsqu'elle est activée, les clés de contexte non utilisées comme variables de substitution
+         * dans le message sont transmises aux gestionnaires sous forme de données structurées.
+         * Conformément à PSR-3, toute instance de `Throwable` dans la clé `exception` est
+         * automatiquement normalisée en représentation tableau.
+         *
+         * @var bool
+         */
+        'log_context' => false,
+
+        /**
+         * --------------------------------------------------------------------------
+         * Inclure la trace de pile pour les Throwable dans le contexte
+         * --------------------------------------------------------------------------
+         *
+         * Lorsqu'elle est activée, la trace de pile (stack trace) est incluse lors de la
+         * normalisation d'un `Throwable` dans la clé de contexte `exception`.
+         * Pertinent uniquement lorsque `log_context` vaut `true`.
+         *
+         * @var bool
+         */
+        'log_trace' => false,
+
+        /**
+         * --------------------------------------------------------------------------
+         * Conserver les clés de contexte utilisées comme variables de substitution
+         * --------------------------------------------------------------------------
+         *
+         * Par défaut, les clés de contexte interpolées dans le message via `{placeholder}` sont
+         * supprimées avant de transmettre le contexte aux gestionnaires, car leurs valeurs figurent
+         * déjà dans le texte du message. Définissez à `true` pour les conserver également comme
+         * données structurées.
+         *
+         * Pertinent uniquement lorsque `log_context` vaut `true`.
+         *
+         * @var bool
+         */
+        'log_used_keys' => false,
+    ],
+    
     /**
      * ------------------------------------------------- -------------------------
      * Processeurs de logs

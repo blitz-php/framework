@@ -14,6 +14,7 @@ use BlitzPHP\Cli\Console\Console;
 use BlitzPHP\Config\Config;
 use BlitzPHP\Container\Container;
 use BlitzPHP\Container\Services;
+use BlitzPHP\Context\Context;
 use BlitzPHP\Contracts\Http\StatusCode;
 use BlitzPHP\Contracts\Session\CookieInterface;
 use BlitzPHP\Contracts\Session\CookieManagerInterface;
@@ -116,6 +117,16 @@ if (! function_exists('single_service')) {
         $params[] = false;
 
         return service($name, ...$params);
+    }
+}
+
+if (! function_exists('context')) {
+    /**
+     * Récupère l'instance partagée du contexte d'exécution courant.
+     */
+    function context(): Context
+    {
+        return service('context');
     }
 }
 
