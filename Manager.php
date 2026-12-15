@@ -100,8 +100,8 @@ class Manager implements CacheInterface
 
     /**
      * Tente de créer le gestionnaire de cache souhaité
-	 *
-	 * @return BaseHandler
+     *
+     * @return BaseHandler
      */
     protected function factory(): CacheInterface
     {
@@ -130,7 +130,22 @@ class Manager implements CacheInterface
         }
 
         $adapter = new $validHandlers[$handler]();
-        if (! ($adapter instanceof BaseHandler)) {
+
+        if (isset($this->config[$handler]) && is_array($this->config[$handler])) {
+            $this->config = array_merge($this->config, $this->config[$handler]);
+            unset($this->config[$handler]);
+        }
+
+        $initialized = false;
+        if ($adapter instanceof BaseHandler) {
+            try {
+                $initialized = $adapter->init($this->config);
+            } catch (RuntimeException) {
+                $initialized = false;
+            }
+        }
+
+        if (! $initialized) {
             if (empty($fallback)) {
                 $adapter = new Dummy();
             } elseif (! array_key_exists($fallback, $validHandlers)) {
@@ -138,24 +153,19 @@ class Manager implements CacheInterface
             } else {
                 $adapter = new $validHandlers[$fallback]();
             }
-        }
 
-        if (! ($adapter instanceof BaseHandler)) {
-            throw new InvalidArgumentException('Le gestionnaire de cache doit utiliser BlitzPHP\Cache\Handlers\BaseHandler comme classe de base.');
-        }
+            if (! ($adapter instanceof BaseHandler)) {
+                throw new InvalidArgumentException('Le gestionnaire de cache doit utiliser BlitzPHP\Cache\Handlers\BaseHandler comme classe de base.');
+            }
 
-        if (isset($this->config[$handler]) && is_array($this->config[$handler])) {
-            $this->config = array_merge($this->config, $this->config[$handler]);
-            unset($this->config[$handler]);
-        }
-
-        if (! $adapter->init($this->config)) {
-            throw new RuntimeException(
-                sprintf(
-                    'Le moteur de cache %s n\'est pas correctement configuré. Consultez le journal des erreurs pour plus d\'informations.',
-                    get_class($adapter)
-                )
-            );
+            if (! $adapter->init($this->config)) {
+                throw new RuntimeException(
+                    sprintf(
+                        'Le moteur de cache %s n\'est pas correctement configuré. Consultez le journal des erreurs pour plus d\'informations.',
+                        get_class($adapter)
+                    )
+                );
+            }
         }
 
         return $this->adapter = $adapter;
@@ -251,7 +261,7 @@ class Manager implements CacheInterface
      *
      * ```
      * $cache->read('my_data');
-	 * ```
+     * ```
      */
     public function read(string $key, mixed $default = null): mixed
     {
@@ -262,7 +272,7 @@ class Manager implements CacheInterface
 
         $result = $this->factory()->get($key, $default);
 
-        if (empty($result) && isset($_default)) {
+        if ($result === null && isset($_default)) {
             if (function_exists('service')) {
                 $result = service('container')->call($_default);
             } else {
@@ -290,7 +300,7 @@ class Manager implements CacheInterface
      *
      * ```
      * $cache->readMany(['my_data_1', 'my_data_2']);
-	 * ```
+     * ```
      */
     public function readMany(iterable $keys, mixed $default = null): iterable
     {
@@ -330,7 +340,7 @@ class Manager implements CacheInterface
      *
      * @throws InvalidArgumentException Lorsque décalage < 0
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
         if ($offset < 0) {
             throw new InvalidArgumentException('Le décalage ne peut pas être inférieur à 0.');
@@ -349,7 +359,7 @@ class Manager implements CacheInterface
      *
      * @throws InvalidArgumentException lorsque décalage < 0
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
         if ($offset < 0) {
             throw new InvalidArgumentException('Le décalage ne peut pas être inférieur à 0.');
@@ -487,7 +497,7 @@ class Manager implements CacheInterface
      * @return mixed Si la clé est trouvée : les données en cache.
      *               Si la clé n'est pas trouvée, la valeur renvoyée par le callable.
      */
-    public function remember(string $key, callable|DateInterval|int|null $ttl, callable $callable = null): mixed
+    public function remember(string $key, callable|DateInterval|int|null $ttl, ?callable $callable = null): mixed
     {
         return $this->factory()->remember($key, $ttl, $callable);
     }
@@ -505,9 +515,17 @@ class Manager implements CacheInterface
      *
      * @param mixed $value Données à mettre en cache - tout sauf une ressource.
      */
-    public function add(string $key, mixed $value): bool
+    public function add(string $key, mixed $value, DateInterval|int|null $ttl = null): bool
     {
         if (is_resource($value)) {
+            return false;
+        }
+
+        if ($ttl !== null) {
+            if ($this->get($key) === null) {
+                return $this->set($key, $value, $ttl);
+            }
+
             return false;
         }
 
@@ -529,7 +547,7 @@ class Manager implements CacheInterface
         return $this->factory()->has($key);
     }
 
-	/**
+    /**
      * Récupérez un élément du cache et supprimez-le.
      *
      * @template TCacheValue
@@ -544,7 +562,7 @@ class Manager implements CacheInterface
         });
     }
 
-	/**
+    /**
      * Récupérez un élément du cache et supprimez-le.
      *
      * @template TCacheValue
@@ -559,7 +577,7 @@ class Manager implements CacheInterface
         });
     }
 
-	/**
+    /**
      * Stocke un element dans le cache indefiniment.
      */
     public function forever(string $key, mixed $value): bool
@@ -567,7 +585,7 @@ class Manager implements CacheInterface
         return $this->set($key, $value, 0);
     }
 
-	/**
+    /**
      * Modifier la durée d'expiration d'un élément mis en cache.
      */
     public function touch(string $key, int $seconds): bool
@@ -578,8 +596,6 @@ class Manager implements CacheInterface
             return false;
         }
 
-        $this->set($key, $value, $seconds);
-
-        return true;
+        return $this->set($key, $value, $seconds);
     }
 }

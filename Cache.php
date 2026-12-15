@@ -12,13 +12,15 @@
 namespace BlitzPHP\Cache;
 
 use ArrayAccess;
+use BackedEnum;
+use BlitzPHP\Cache\Handlers\BaseHandler;
 use BlitzPHP\Contracts\Cache\CacheInterface;
 use BlitzPHP\Contracts\Cache\RepositoryInterface;
 use BlitzPHP\Contracts\Event\EventInterface;
 use BlitzPHP\Contracts\Event\EventManagerInterface;
 use BlitzPHP\Traits\Macroable;
 use BlitzPHP\Traits\Support\InteractsWithTime;
-use BlitzPHP\Utilities\Date;
+use BlitzPHP\Utilities\DateTime\Date;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\Iterable\Collection;
 use Closure;
@@ -43,7 +45,7 @@ class Cache implements ArrayAccess, RepositoryInterface
     /**
      * L'implémentation de l'interface de cache.
      */
-	protected Manager $manager;
+    protected CacheInterface $manager;
 
     /**
      * Le nombre de secondes par défaut pour stocker les éléments.
@@ -214,7 +216,7 @@ class Cache implements ArrayAccess, RepositoryInterface
 
         if (! is_string($value)) {
             throw new InvalidArgumentException(
-                sprintf('La valeur du cache pour la clé [%s] doit être une chaîne de caractères, %s fourni.', $key, gettype($value))
+                sprintf('La valeur du cache pour la clé [%s] doit être une chaîne de caractères, %s fourni.', (string) $this->enumValue($key), gettype($value))
             );
         }
 
@@ -241,7 +243,7 @@ class Cache implements ArrayAccess, RepositoryInterface
         }
 
         throw new InvalidArgumentException(
-            sprintf('La valeur du cache pour la clé [%s] doit être un entier, %s fourni.', $key, gettype($value))
+            sprintf('La valeur du cache pour la clé [%s] doit être un entier, %s fourni.', (string) $this->enumValue($key), gettype($value))
         );
     }
 
@@ -265,7 +267,7 @@ class Cache implements ArrayAccess, RepositoryInterface
         }
 
         throw new InvalidArgumentException(
-            sprintf('La valeur du cache pour la clé [%s] doit être un nombre flottant, %s fourni.', $key, gettype($value))
+            sprintf('La valeur du cache pour la clé [%s] doit être un nombre flottant, %s fourni.', (string) $this->enumValue($key), gettype($value))
         );
     }
 
@@ -280,7 +282,7 @@ class Cache implements ArrayAccess, RepositoryInterface
 
         if (! is_bool($value)) {
             throw new InvalidArgumentException(
-                sprintf('La valeur du cache pour la clé [%s] doit être un booléen, %s fourni.', $key, gettype($value))
+                sprintf('La valeur du cache pour la clé [%s] doit être un booléen, %s fourni.', (string) $this->enumValue($key), gettype($value))
             );
         }
 
@@ -302,7 +304,7 @@ class Cache implements ArrayAccess, RepositoryInterface
 
         if (! is_array($value)) {
             throw new InvalidArgumentException(
-                sprintf('La valeur du cache pour la clé [%s] doit être un tableau, %s fourni.', $key, gettype($value))
+                sprintf('La valeur du cache pour la clé [%s] doit être un tableau, %s fourni.', (string) $this->enumValue($key), gettype($value))
             );
         }
 
@@ -312,13 +314,13 @@ class Cache implements ArrayAccess, RepositoryInterface
     /**
      * Stocke un élément dans le cache.
      */
-    public function put(UnitEnum|string $key, mixed $value, DateTimeInterface|DateInterval|int|null $ttl = null): bool
+    public function put(UnitEnum|array|string $key, mixed $value, DateTimeInterface|DateInterval|int|null $ttl = null): bool
     {
         if (is_array($key)) {
             return $this->putMany($key, $value);
         }
 
-        $key = $this->enumValue($key);
+        $key = (string) $this->enumValue($key);
 
         if ($ttl === null) {
             return $this->forever($key, $value);
@@ -330,7 +332,7 @@ class Cache implements ArrayAccess, RepositoryInterface
             return $this->forget($key);
         }
 
-        return $this->manager->write($this->itemKey($key), $value, $seconds);
+        return $this->manager->set($this->itemKey($key), $value, $seconds);
     }
 
     /**
@@ -356,7 +358,7 @@ class Cache implements ArrayAccess, RepositoryInterface
             return $this->deleteMultiple(array_keys($values));
         }
 
-        return $this->manager->writeMany($values, $seconds);
+        return $this->manager->setMultiple($values, $seconds);
     }
 
     /**
@@ -388,7 +390,18 @@ class Cache implements ArrayAccess, RepositoryInterface
      */
     public function add(UnitEnum|array|string $key, mixed $value, DateTimeInterface|DateInterval|int|null $ttl = null): bool
     {
-        $key = $this->enumValue($key);
+        if (is_array($key)) {
+            $result = true;
+            foreach ($key as $k => $v) {
+                if (! $this->add($k, $v, $value)) {
+                    $result = false;
+                }
+            }
+
+            return $result;
+        }
+
+        $key = (string) $this->enumValue($key);
 
         $seconds = null;
 
@@ -404,7 +417,9 @@ class Cache implements ArrayAccess, RepositoryInterface
             // cette opération avec une implémentation totalement "atomique".
             if (method_exists($this->manager, 'add')) {
                 return $this->manager->add(
-                    $this->itemKey($key), $value, $seconds
+                    $this->itemKey($key),
+                    $value,
+                    $seconds
                 );
             }
         }
@@ -422,17 +437,17 @@ class Cache implements ArrayAccess, RepositoryInterface
     /**
      * Incrémente la valeur d'un élément dans le cache.
      */
-    public function increment(UnitEnum|string $key, mixed $value = 1): int|bool
+    public function increment(UnitEnum|string $key, mixed $value = 1): int|false
     {
-        return $this->manager->increment($this->enumValue($key), $value);
+        return $this->manager->increment((string) $this->enumValue($key), $value);
     }
 
     /**
      * Décrémente la valeur d'un élément dans le cache.
      */
-    public function decrement(UnitEnum|string $key, mixed $value = 1): int|bool
+    public function decrement(UnitEnum|string $key, mixed $value = 1): int|false
     {
-        return $this->manager->decrement($this->enumValue($key), $value);
+        return $this->manager->decrement((string) $this->enumValue($key), $value);
     }
 
     /**
@@ -440,9 +455,9 @@ class Cache implements ArrayAccess, RepositoryInterface
      */
     public function forever(UnitEnum|string $key, mixed $value): bool
     {
-        $key = $this->enumValue($key);
+        $key = (string) $this->enumValue($key);
 
-        return $this->manager->forever($this->itemKey($key), $value);
+        return $this->manager->set($this->itemKey($key), $value, 0);
     }
 
     /**
@@ -451,11 +466,16 @@ class Cache implements ArrayAccess, RepositoryInterface
      * @template TCacheValue
      *
      * @param  \Closure(): TCacheValue  $callback
-	 *
+     *
      * @return TCacheValue
      */
     public function remember(UnitEnum|string $key, callable|DateTimeInterface|DateInterval|int|null $ttl, ?callable $callback = null): mixed
     {
+        if (is_callable($ttl) && $callback === null) {
+            $callback = $ttl;
+            $ttl      = null;
+        }
+
         $value = $this->get($key);
 
         // Si l'élément existe dans le cache, nous le retournons immédiatement.
@@ -516,7 +536,20 @@ class Cache implements ArrayAccess, RepositoryInterface
      */
     public function touch(UnitEnum|string $key, DateTimeInterface|DateInterval|int $ttl): bool
     {
-		return $this->manager->touch($this->itemKey($key), $this->getSeconds($ttl));
+        $key     = (string) $this->enumValue($key);
+        $seconds = $this->getSeconds($ttl);
+
+        if (method_exists($this->manager, 'touch')) {
+            return $this->manager->touch($this->itemKey($key), $seconds);
+        }
+
+        $value = $this->get($key);
+
+        if ($value === null) {
+            return false;
+        }
+
+        return $this->put($key, $value, $seconds);
     }
 
     /**
@@ -532,7 +565,11 @@ class Cache implements ArrayAccess, RepositoryInterface
      */
     public function delete(UnitEnum|array|string $key): bool
     {
-        $key = $this->enumValue($key);
+        if (is_array($key)) {
+            return $this->deleteMultiple($key);
+        }
+
+        $key = (string) $this->enumValue($key);
 
         return $this->manager->delete($this->itemKey($key));
     }
@@ -540,7 +577,7 @@ class Cache implements ArrayAccess, RepositoryInterface
     /**
      * {@inheritdoc}
      */
-    public function deleteMultiple($keys): bool
+    public function deleteMultiple(iterable $keys): bool
     {
         $result = true;
 
@@ -561,7 +598,7 @@ class Cache implements ArrayAccess, RepositoryInterface
         return $this->manager->clear();
     }
 
-	/**
+    /**
      * {@inheritDoc}
      */
     public function clearGroup(string $group): bool
@@ -574,7 +611,7 @@ class Cache implements ArrayAccess, RepositoryInterface
      */
     public function info()
     {
-        return $this->factory()->info();
+        return $this->manager->info();
     }
 
     /**
@@ -585,10 +622,14 @@ class Cache implements ArrayAccess, RepositoryInterface
         return $key;
     }
 
-	protected function enumValue(mixed $value): mixed
-	{
-		return $value instanceof UnitEnum ? $value->name : $value;
-	}
+    protected function enumValue(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof BackedEnum => $value->value,
+            $value instanceof UnitEnum   => $value->name,
+            default                      => $value,
+        };
+    }
 
     /**
      * Calcule le nombre de secondes pour le TTL donné.

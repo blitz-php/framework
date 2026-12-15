@@ -92,7 +92,7 @@ final class ResponseCache
             $this->generateCacheKey($request),
             serialize([
                 'headers' => $headers,
-                'output'  => $response->getBody()->getContents(),
+                'output'  => (string) $response->getBody(),
                 'status'  => $response->getStatusCode(),
                 'reason'  => $response->getReasonPhrase(),
             ]),
