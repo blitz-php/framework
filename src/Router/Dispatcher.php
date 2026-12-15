@@ -16,12 +16,14 @@ use BlitzPHP\Container\Container;
 use BlitzPHP\Container\Services;
 use BlitzPHP\Contracts\Event\EventManagerInterface;
 use BlitzPHP\Contracts\Http\ResponsableInterface;
+use BlitzPHP\Contracts\Http\StatusCode;
 use BlitzPHP\Contracts\Router\RouteCollectionInterface;
 use BlitzPHP\Contracts\Support\Arrayable;
 use BlitzPHP\Controllers\BaseController;
 use BlitzPHP\Debug\ExceptionManager;
 use BlitzPHP\Debug\Timer;
 use BlitzPHP\Enums\Method;
+use BlitzPHP\Exceptions\AuthorizationException;
 use BlitzPHP\Exceptions\PageNotFoundException;
 use BlitzPHP\Exceptions\RedirectException;
 use BlitzPHP\Exceptions\ValidationException;
@@ -32,6 +34,7 @@ use BlitzPHP\Http\Response;
 use BlitzPHP\Http\Uri;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\String\Text;
+use BlitzPHP\Validation\DataValidation;
 use BlitzPHP\Validation\ErrorBag;
 use Closure;
 use Exception;
@@ -433,7 +436,9 @@ class Dispatcher
 
         // Est-il acheminé vers une Closure ?
         if (is_object($this->controller) && ($this->controller::class === 'Closure')) {
-            if (empty($returned = $this->container->call($this->controller, $this->router->params()))) {
+            $params = DataValidation::resolveCallableParameters($this->controller, $this->router->params(), $this->request, $this->container);
+
+            if (empty($returned = $this->container->call($this->controller, $params))) {
                 $returned = $this->outputBufferingEnd();
             }
 
@@ -484,6 +489,8 @@ class Dispatcher
         if (method_exists($class, '_remap')) {
             $params = [$method, $params];
             $method = '_remap';
+        } else {
+            $params = DataValidation::resolveCallableParameters([$class, $method], $params, $this->request, $this->container);
         }
 
         if (empty($output = $this->container->call([$class, $method], $params))) {
@@ -727,6 +734,10 @@ class Dispatcher
     private function bootApp(): callable
     {
         return function (ServerRequestInterface $request, ResponseInterface $response, callable $next): ResponseInterface {
+            if ($request instanceof Request) {
+                $this->request = $request;
+            }
+
             Services::override(Request::class, $request);
             Services::override(Response::class, $response);
 
@@ -753,6 +764,18 @@ class Dispatcher
                 $this->event->emit('post_system');
 
                 return $this->formatResponse($response, $returned);
+            } catch (AuthorizationException $e) {
+                if ($this->isAjaxRequest()) {
+                    $code = $e->getCode() ?: StatusCode::FORBIDDEN;
+
+                    return $this->formatResponse($response->withStatus($code), [
+                        'success' => false,
+                        'code'    => $code,
+                        'message' => $e->getMessage(),
+                    ]);
+                }
+
+                throw $e;
             } catch (ValidationException $e) {
                 return $this->formatValidationResponse($e, $request, $response);
             }

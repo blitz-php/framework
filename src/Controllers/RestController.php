@@ -12,9 +12,11 @@
 namespace BlitzPHP\Controllers;
 
 use BlitzPHP\Contracts\Http\StatusCode;
+use BlitzPHP\Exceptions\AuthorizationException;
 use BlitzPHP\Exceptions\ValidationException;
 use BlitzPHP\Formatter\Formatter;
 use BlitzPHP\Traits\Http\ApiResponseTrait;
+use BlitzPHP\Validation\DataValidation;
 use JsonSerializable;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
@@ -113,6 +115,7 @@ class RestController extends BaseController
             }
 
             // Exécution de la méthode
+            $params   = DataValidation::resolveCallableParameters([$this, $method], $params, $this->request, service('container'));
             $returned = service('container')->call([$this, $method], $params);
             $response = $returned instanceof ResponseInterface ? $returned : $this->respond($returned);
 
@@ -136,6 +139,10 @@ class RestController extends BaseController
      */
     protected function handleException(Throwable $ex): ResponseInterface
     {
+        if ($ex instanceof AuthorizationException) {
+            return $this->respondForbidden($ex->getMessage(), $ex->getCode());
+        }
+
         if ($ex instanceof ValidationException) {
             return $this->respondBadRequest(
                 'Validation failed',

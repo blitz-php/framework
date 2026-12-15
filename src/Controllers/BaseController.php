@@ -109,6 +109,10 @@ abstract class BaseController
         try {
             return Validator::make($data, $rules, $messages)->safe();
         } catch (DimtrovichValidationException $e) {
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+
             $th = new ValidationException($e->getMessage());
             $th->setErrors($e->getErrors());
 

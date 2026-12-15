@@ -51,6 +51,10 @@ class Request extends ServerRequest implements Arrayable, ArrayAccess
         try {
             return $this->validation($rules, $messages)->safe();
         } catch (DimtrovichValidationException $e) {
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+
             $th = new ValidationException($e->getMessage());
             $th->setErrors($e->getErrors());
 
