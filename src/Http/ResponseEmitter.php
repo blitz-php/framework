@@ -14,8 +14,8 @@ namespace BlitzPHP\Http;
 use BlitzPHP\Contracts\Http\StatusCode;
 use BlitzPHP\Contracts\Session\CookieInterface;
 use BlitzPHP\Session\Cookie\Cookie;
-use GuzzleHttp\Psr7\LimitStream;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 
 /**
  * Émetteur de réponse
@@ -37,10 +37,13 @@ class ResponseEmitter
     /**
      * Constructeur
      *
-     * @param int $maxBufferLength Taille maximale de la mémoire tampon de sortie pour chaque itération.
+     * @param int  $maxBufferLength    Taille maximale de la mémoire tampon de sortie pour chaque itération.
+     * @param bool $flushOutputBuffers Supprimer les tampons de sortie imbriqués avant d'émettre des corps en direct.
      */
-    public function __construct(protected int $maxBufferLength = 8192)
-    {
+    public function __construct(
+        protected int $maxBufferLength = 8192,
+        protected bool $flushOutputBuffers = false,
+    ) {
     }
 
     /**
@@ -48,9 +51,15 @@ class ResponseEmitter
      *
      * Émet une réponse, comprenant la ligne d'état, les en-têtes et le corps du message,
      * en fonction de l'environnement.
+     *
+     * @param bool|null $bodyIsRange Indique si Content-Range est déjà appliqué au corps.
      */
-    public function emit(ResponseInterface $response): bool
+    public function emit(ResponseInterface $response, ?bool $bodyIsRange = null): bool
     {
+        if ($this->flushOutputBuffers && ! $response->getBody()->isSeekable()) {
+            $this->drainOutputBuffers();
+        }
+
         $file = '';
         $line = 0;
 
@@ -67,8 +76,18 @@ class ResponseEmitter
         $this->emitHeaders($response);
         $this->flush();
 
-        $range = $this->parseContentRange($response->getHeaderLine('Content-Range'));
-        if (is_array($range)) {
+        $statusCode = $response->getStatusCode();
+        $range      = $statusCode >= 200 && ! in_array($statusCode, [StatusCode::NO_CONTENT, 205, StatusCode::NOT_MODIFIED], true)
+            ? $this->parseContentRange($response->getHeaderLine('Content-Range'))
+            : false;
+
+        if (is_array($range) && $bodyIsRange === null) {
+            $body        = $response->getBody();
+            $size        = $body->getSize();
+            $bodyIsRange = $body->isReadable() && ($size === null || $size === $range[2] - $range[1] + 1);
+        }
+
+        if (is_array($range) && ! $bodyIsRange) {
             $this->emitBodyRange($range, $response);
         } else {
             $this->emitBody($response);
@@ -122,21 +141,77 @@ class ResponseEmitter
      */
     protected function emitBody(ResponseInterface $response): void
     {
-        if (in_array($response->getStatusCode(), [StatusCode::NO_CONTENT, StatusCode::NOT_MODIFIED], true)) {
+        $body = $response->getBody();
+        if ($response->getStatusCode() < 200 || in_array($response->getStatusCode(), [StatusCode::NO_CONTENT, 205, StatusCode::NOT_MODIFIED], true)) {
+            if (! $body->isSeekable()) {
+                $body->close();
+            }
+
             return;
         }
-        $body = $response->getBody();
 
-        if (! $body->isSeekable()) {
+        if (! $body->isReadable()) {
             echo $body;
 
             return;
         }
 
-        $body->rewind();
+        $live = ! $body->isSeekable();
+        if (! $live) {
+            $body->rewind();
+        }
 
-        while (! $body->eof()) {
-            echo $body->read($this->maxBufferLength);
+        try {
+            do {
+                $chunk = $body->read($this->maxBufferLength);
+                $eof   = $body->eof();
+                if ($chunk === '' && ! $eof) {
+                    throw new RuntimeException(
+                        'Impossible d\'émettre un flux qui ne renvoie aucune donnée avant EOF ; utilisez un flux bloquant.',
+                    );
+                }
+                echo $chunk;
+                if ($live && ob_get_level() <= 1) {
+                    if (ob_get_level() === 1) {
+                        ob_flush();
+                    }
+                    flush();
+                }
+            } while (! $eof);
+        } finally {
+            if ($live) {
+                $body->close();
+            }
+        }
+    }
+
+    /**
+     * Vide les tampons de sortie imbriqués avant le streaming, en conservant le tampon externe.
+     */
+    protected function drainOutputBuffers(): void
+    {
+        $buffers = ob_get_status(true);
+
+        foreach (array_slice($buffers, 1) as $buffer) {
+            if (! ($buffer['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE)) {
+                throw new RuntimeException('Impossible de vider un tampon de sortie non supprimable.');
+            }
+        }
+
+        if (isset($buffers[0]) && ! ($buffers[0]['flags'] & PHP_OUTPUT_HANDLER_FLUSHABLE)) {
+            throw new RuntimeException('Impossible de vider le tampon de sortie externe.');
+        }
+
+        while (ob_get_level() > 1) {
+            $buffer = ob_get_status();
+            if ($buffer['buffer_used'] > 0 && $buffer['name'] !== 'default output handler') {
+                throw new RuntimeException('Videz les gestionnaires de sortie personnalisés non vides avant d\'émettre une réponse en direct.');
+            }
+            if (ob_get_length() === 0) {
+                ob_end_clean();
+            } else {
+                ob_end_flush();
+            }
         }
     }
 
@@ -158,19 +233,18 @@ class ResponseEmitter
             return;
         }
 
-        $body = new LimitStream($body, -1, $first);
-        $body->rewind();
+        $body->seek($first);
         $pos    = 0;
         $length = $last - $first + 1; /** @var int $length */
 
         while (! $body->eof() && $pos < $length) {
-            if ($pos + $this->maxBufferLength > $length) {
-                echo $body->read($length - $pos);
+            $chunk = $body->read(min($this->maxBufferLength, $length - $pos));
+            if ($chunk === '') {
                 break;
             }
 
-            echo $body->read($this->maxBufferLength);
-            $pos = $body->tell();
+            echo $chunk;
+            $pos += strlen($chunk);
         }
     }
 
@@ -239,7 +313,7 @@ class ResponseEmitter
      * @return array|false [unité, premier, dernier, longueur] ; renvoie faux si non
      *                     une plage de contenu ou une plage de contenu non valide est fournie
      */
-    protected function parseContentRange(string $header)
+    protected function parseContentRange(string $header): array|false
     {
         if (preg_match('/(?P<unit>[\w]+)\s+(?P<first>\d+)-(?P<last>\d+)\/(?P<length>\d+|\*)/', $header, $matches)) {
             return [

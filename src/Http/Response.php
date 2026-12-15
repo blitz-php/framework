@@ -344,6 +344,10 @@ class Response implements ResponseInterface, Stringable
             throw HttpException::invalidStatusCode($code);
         }
 
+        if (preg_match('/[^\x09\x20-\x7E\x80-\xFF]/', $reasonPhrase)) {
+            throw new InvalidArgumentException('Phrase de raison HTTP invalide.');
+        }
+
         if (! array_key_exists($code, $this->_statusCodes) && ($reasonPhrase === '' || $reasonPhrase === '0')) {
             throw HttpException::unkownStatusCode($code);
         }
@@ -509,7 +513,7 @@ class Response implements ResponseInterface, Stringable
     public function withDisabledCache(): static
     {
         return $this->withHeader('Expires', 'Mon, 26 Jul 1997 05:00:00 GMT')
-            ->withHeader('Last-Modified', gmdate(DATE_RFC7231))
+            ->withHeader('Last-Modified', $this->getRfc7231())
             ->withHeader('Cache-Control', 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0');
     }
 
@@ -530,7 +534,7 @@ class Response implements ResponseInterface, Stringable
             }
         }
 
-        return $this->withHeader('Date', gmdate(DATE_RFC7231, time()))
+        return $this->withHeader('Date', $this->getRfc7231(time()))
             ->withModified($since)
             ->withExpires($time)
             ->withSharable(true)
@@ -650,9 +654,7 @@ class Response implements ResponseInterface, Stringable
      */
     public function withExpires($time): static
     {
-        $date = $this->_getUTCDate($time);
-
-        return $this->withHeader('Expires', $date->format(DATE_RFC7231));
+        return $this->withHeader('Expires', $this->getRfc7231($time));
     }
 
     /**
@@ -672,9 +674,7 @@ class Response implements ResponseInterface, Stringable
      */
     public function withModified($time): static
     {
-        $date = $this->_getUTCDate($time);
-
-        return $this->withHeader('Last-Modified', $date->format(DATE_RFC7231));
+        return $this->withHeader('Last-Modified', $this->getRfc7231($time));
     }
 
     /**
@@ -764,6 +764,14 @@ class Response implements ResponseInterface, Stringable
 
         /** @phpstan-ignore-next-line */
         return $result->setTimezone(new DateTimeZone('UTC'));
+    }
+
+    /**
+     * Formate une date selon le format RFC 7231 (HTTP-date GMT).
+     */
+    protected function getRfc7231(DateTimeInterface|string|int|null $time = null): string
+    {
+        return $this->_getUTCDate($time)->format('D, d M Y H:i:s \G\M\T');
     }
 
     /**
@@ -863,17 +871,26 @@ class Response implements ResponseInterface, Stringable
      */
     public function isNotModified(ServerRequest $request): bool
     {
-        $etags       = preg_split('/\s*,\s*/', $request->getHeaderLine('If-None-Match'), 0, PREG_SPLIT_NO_EMPTY) ?: [];
+        $etags       = preg_split('/\s*,\s*/', trim($request->getHeaderLine('If-None-Match')), 0, PREG_SPLIT_NO_EMPTY) ?: [];
         $responseTag = $this->getHeaderLine('Etag');
         $etagMatches = null;
-        if ($responseTag !== '' && $responseTag !== '0') {
-            $etagMatches = in_array('*', $etags, true) || in_array($responseTag, $etags, true);
+        if ($responseTag && $etags) {
+            // If-None-Match utilise la comparaison faible (RFC 7232), qui ignore le préfixe W/.
+            $opaqueTags = array_map(
+                static fn (string $etag): string => (string) preg_replace('#^W/#', '', $etag),
+                $etags,
+            );
+            $etagMatches = in_array('*', $etags, true)
+                || in_array(preg_replace('#^W/#', '', $responseTag), $opaqueTags, true);
         }
 
         $modifiedSince = $request->getHeaderLine('If-Modified-Since');
         $timeMatches   = null;
         if ($modifiedSince && $this->hasHeader('Last-Modified')) {
-            $timeMatches = strtotime($this->getHeaderLine('Last-Modified')) === strtotime($modifiedSince);
+            $since = strtotime($modifiedSince);
+            if ($since !== false) {
+                $timeMatches = strtotime($this->getHeaderLine('Last-Modified')) <= $since;
+            }
         }
         if ($etagMatches === null && $timeMatches === null) {
             return false;
@@ -1037,7 +1054,7 @@ class Response implements ResponseInterface, Stringable
 
         $new = clone $this;
         if ($mapped) {
-            $new = $new->withType($extension);
+            $new = $new->withType($mapped);
         }
 
         $fileSize = $file->getSize();
@@ -1131,10 +1148,12 @@ class Response implements ResponseInterface, Stringable
         }
 
         if ($start === '') {
-            $start = $fileSize - (int) $end;
+            // Un suffixe plus long que le fichier sélectionne tout le fichier.
+            $start = max(0, $fileSize - (int) $end);
             $end   = $lastByte;
         }
-        if ($end === '') {
+        if ($end === '' || (int) $end > $lastByte) {
+            // Une position finale au-delà de la fin du fichier sélectionne jusqu'à la fin.
             $end = $lastByte;
         }
 

@@ -155,6 +155,7 @@ class MimeType
         'xlm'     => ['application/vnd.ms-excel'],
         'xls'     => ['application/vnd.ms-excel'],
         'xlsx'    => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        'xlsm'    => ['application/vnd.ms-excel.sheet.macroEnabled.12'],
         'xlw'     => ['application/vnd.ms-excel'],
         'zip'     => ['application/zip'],
         'aif'     => ['audio/x-aiff'],
@@ -222,6 +223,9 @@ class MimeType
         'jpg'     => ['image/jpeg'],
         'jpeg'    => ['image/jpeg'],
         'jpe'     => ['image/jpeg'],
+        'jxl'     => ['image/jxl'],
+        'avif'    => ['image/avif'],
+        'avifs'   => ['image/avif'],
         'pbm'     => ['image/x-portable-bitmap'],
         'pgm'     => ['image/x-portable-graymap'],
         'png'     => ['image/png'],
@@ -288,8 +292,12 @@ class MimeType
      *
      * @return array|null Tableau des types MIME si trouvé, null si aucun type MIME n'est associé à l'extension
      */
-    public static function getMimeTypes(string $ext): ?array
+    public static function getMimeTypes(?string $ext = null): ?array
     {
+        if ($ext === null) {
+            return static::$mimeTypes;
+        }
+
         return static::$mimeTypes[$ext] ?? null;
     }
 
@@ -303,7 +311,7 @@ class MimeType
      */
     public static function getMimeType(string $ext, ?string $default = null): ?string
     {
-        return isset(static::$mimeTypes[$ext]) ? static::$mimeTypes[$ext][0] : null;
+        return isset(static::$mimeTypes[$ext]) ? static::$mimeTypes[$ext][0] : $default;
     }
 
     /**
