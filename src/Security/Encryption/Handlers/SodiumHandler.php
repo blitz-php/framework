@@ -12,9 +12,14 @@
 namespace BlitzPHP\Security\Encryption\Handlers;
 
 use BlitzPHP\Exceptions\EncryptionException;
+use SensitiveParameter;
+use SodiumException;
 
 /**
  * Gestionnaire de chiffrement basé sur la librairie Sodium
+ *
+ * @property-read int         $blockSize
+ * @property-read string|null $key
  *
  * @see https://github.com/jedisct1/libsodium/issues/392
  * @credit <a href="http://www.codeigniter.com">CodeIgniter 4.4 - \CodeIgniter\Encryption\Handlers\SodiumHandler</a>
@@ -29,36 +34,33 @@ class SodiumHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function encrypt(string $data, array|string|null $params = null): string
+    public function encrypt(#[SensitiveParameter] string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
-        // Autoriser le remplacement de clé
-        $key = $params !== null
-            ? (is_array($params) && isset($params['key']) ? $params['key'] : $params)
-            : $this->key;
+        $key       = $this->key;
+        $blockSize = $this->blockSize;
 
-        // Autoriser le remplacement de blockSize
-        $blockSize = (is_array($params) && isset($params['block_size']))
-            ? $params['block_size']
-            : $this->blockSize;
-
-        if ($key === '' || $key === '0') {
-            throw EncryptionException::needsStarterKey();
+        if ($params !== null) {
+            if (is_array($params)) {
+                $key       = $params['key'] ?? $key;
+                $blockSize = $params['blockSize'] ?? $params['block_size'] ?? $blockSize;
+            } else {
+                $key = $params;
+            }
         }
 
-        // créer un occasionnel pour cette opération
-        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES); // 24 bytes
-
-        // ajouter du remplissage avant de chiffrer les données
+        if (! is_string($key) || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
+            throw EncryptionException::needsStarterKey();
+        }
+        
         if ($blockSize <= 0) {
             throw EncryptionException::encryptionFailed();
         }
 
-        $data = sodium_pad($data, $blockSize);
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $data  = sodium_pad($data, $blockSize);
 
-        // chiffrer le message et combiner avec occasionnel
         $ciphertext = $nonce . sodium_crypto_secretbox($data, $nonce, $key);
 
-        // tampons de nettoyage
         sodium_memzero($data);
         sodium_memzero($key);
 
@@ -68,47 +70,43 @@ class SodiumHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function decrypt(string $data, array|string|null $params = null): string
+    public function decrypt(string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
-        // Autoriser le remplacement de clé
-        $key = $params !== null
-            ? (is_array($params) && isset($params['key']) ? $params['key'] : $params)
-            : $this->key;
+        $key       = $this->key;
+        $blockSize = $this->blockSize;
 
-        // Autoriser le remplacement du blockSize
-        $blockSize = (is_array($params) && isset($params['block_size']))
-            ? $params['block_size']
-            : $this->blockSize;
+        if ($params !== null) {
+            if (is_array($params)) {
+                $key       = $params['key'] ?? $key;
+                $blockSize = $params['blockSize'] ?? $params['block_size'] ?? $blockSize;
+            } else {
+                $key = $params;
+            }
+        }
 
-        if (empty($key)) {
+        if (! is_string($key) || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
             throw EncryptionException::needsStarterKey();
         }
 
         if (mb_strlen($data, '8bit') < (SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES)) {
-            // le message a été tronqué
             throw EncryptionException::authenticationFailed();
         }
 
-        // Extraire des informations à partir de données cryptées
         $nonce      = self::substr($data, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $ciphertext = self::substr($data, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
 
-        // décrypter les données
         $data = sodium_crypto_secretbox_open($ciphertext, $nonce, $key);
 
-        if ($data === false) {
-            // le message a été falsifié pendant le transit
-            throw EncryptionException::authenticationFailed(); // @codeCoverageIgnore
-        }
-
-        // supprimer le remplissage supplémentaire pendant le cryptage
-        if ($blockSize <= 0) {
+        if ($data === false || $blockSize <= 0) {
             throw EncryptionException::authenticationFailed();
         }
 
-        $data = sodium_unpad($data, $blockSize);
+        try {
+            $data = sodium_unpad($data, $blockSize);
+        } catch (SodiumException) {
+            throw EncryptionException::authenticationFailed();
+        }
 
-        // tampons de nettoyage
         sodium_memzero($ciphertext);
         sodium_memzero($key);
 

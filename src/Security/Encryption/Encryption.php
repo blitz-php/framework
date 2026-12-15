@@ -13,6 +13,7 @@ namespace BlitzPHP\Security\Encryption;
 
 use BlitzPHP\Contracts\Security\EncrypterInterface;
 use BlitzPHP\Exceptions\EncryptionException;
+use SensitiveParameter;
 
 /**
  * Gestionnaire de chiffrement BlitzPHP
@@ -21,6 +22,11 @@ use BlitzPHP\Exceptions\EncryptionException;
  * Cette classe détermine le pilote, le chiffrement et le mode à utiliser, puis initialise le gestionnaire de chiffrement approprié.
  *
  * @credit <a href="http://www.codeigniter.com">CodeIgniter 4.4 - \CodeIgniter\Encryption\Encryption</a>
+ *
+ * @property-read string       $digest
+ * @property-read string       $driver
+ * @property-read list<string> $drivers
+ * @property-read string       $key
  */
 class Encryption implements EncrypterInterface
 {
@@ -94,7 +100,7 @@ class Encryption implements EncrypterInterface
     /**
      * {@inheritDoc}
      */
-    public function encrypt(string $data, array|string|null $params = null): string
+    public function encrypt(#[SensitiveParameter] string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
         return base64_encode($this->encrypter()->encrypt($data, $params));
     }
@@ -102,10 +108,14 @@ class Encryption implements EncrypterInterface
     /**
      * {@inheritDoc}
      */
-    public function decrypt(string $data, array|string|null $params = null): string
+    public function decrypt(string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
-        if (function_exists('mb_check_encoding')) {
-            $data = ! mb_check_encoding($data, 'UTF-8') ? $data : base64_decode($data, true);
+        if (function_exists('mb_check_encoding') && mb_check_encoding($data, 'UTF-8')) {
+            $decoded = base64_decode($data, true);
+            if ($decoded === false) {
+                throw EncryptionException::authenticationFailed();
+            }
+            $data = $decoded;
         }
 
         return $this->encrypter()->decrypt($data, $params);
@@ -128,7 +138,7 @@ class Encryption implements EncrypterInterface
      *
      * @return self Instance de chiffrement avec rotation de clés
      */
-    public static function withKeyRotation(string $currentKey, array $previousKeys, array $config = []): self
+    public static function withKeyRotation(#[SensitiveParameter] string $currentKey, #[SensitiveParameter] array $previousKeys, array $config = []): self
     {
         $config                = (object) array_merge(config('encryption'), $config);
         $config->key           = $currentKey;
@@ -148,11 +158,12 @@ class Encryption implements EncrypterInterface
      */
     public function initialize(?object $config = null): EncrypterInterface
     {
-        if ($config) {
-            $this->key    = $this->parseEncryptionKey($config->key);
-            $this->driver = $config->driver;
-            $this->digest = $config->digest ?? 'SHA512';
-        }
+        $config ??= $this->config ?? (object) config('encryption');
+
+        $this->config = $config;
+        $this->key    = $this->parseEncryptionKey($config->key);
+        $this->driver = $config->driver;
+        $this->digest = $config->digest ?? 'SHA512';
 
         if ($this->driver === '') {
             throw EncryptionException::noDriverRequested();
@@ -162,14 +173,17 @@ class Encryption implements EncrypterInterface
             throw EncryptionException::unKnownHandler($this->driver);
         }
 
-        if ($this->key === '' || $this->key === '0') {
+        if (in_array($this->key, [null, '', '0'], true)) {
             throw EncryptionException::needsStarterKey();
         }
 
         $this->hmacKey = bin2hex(hash_hkdf($this->digest, $this->key));
 
+        $handlerConfig      = clone $config;
+        $handlerConfig->key = $this->key;
+
         $handlerName     = 'BlitzPHP\\Security\\Encryption\\Handlers\\' . $this->driver . 'Handler';
-        $this->encrypter = new $handlerName($config);
+        $this->encrypter = new $handlerName($handlerConfig);
 
         if (property_exists($config, 'previous_keys')) {
             if ([] !== $parsedKeys = $this->parsePreviousKeys($config->previous_keys)) {
@@ -241,7 +255,7 @@ class Encryption implements EncrypterInterface
      *
      * @return array Tableau des clés parsées
      */
-    private function parsePreviousKeys(array|string $previous_keys): array
+    private function parsePreviousKeys(#[SensitiveParameter] array|string $previous_keys): array
     {
         $keysArray = is_string($previous_keys)
             ? array_map('trim', explode(',', $previous_keys))
@@ -255,7 +269,7 @@ class Encryption implements EncrypterInterface
             }
         }
 
-        return $parsedKeys;
+        return array_values($parsedKeys);
     }
 
     /**
@@ -265,14 +279,29 @@ class Encryption implements EncrypterInterface
      *
      * @return string Clé décodée
      */
-    private function parseEncryptionKey(string $key): string
+    private function parseEncryptionKey(#[SensitiveParameter] string $key): string
     {
         if (str_starts_with($key, 'hex2bin:')) {
-            return hex2bin(substr($key, 8));
+            $hex = substr($key, 8);
+            if ($hex === '' || strlen($hex) % 2 !== 0 || ! ctype_xdigit($hex)) {
+                throw EncryptionException::needsStarterKey();
+            }
+
+            $decoded = hex2bin($hex);
+            if ($decoded === false) {
+                throw EncryptionException::needsStarterKey();
+            }
+
+            return $decoded;
         }
 
         if (str_starts_with($key, 'base64:')) {
-            return base64_decode(substr($key, 7), true);
+            $decoded = base64_decode(substr($key, 7), true);
+            if ($decoded === false) {
+                throw EncryptionException::needsStarterKey();
+            }
+
+            return $decoded;
         }
 
         return $key;

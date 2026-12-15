@@ -22,13 +22,13 @@ class GenerateKey extends Command
 {
     protected string $group       = 'Sécurité';
     protected string $name        = 'key:generate';
-    protected string $description = 'Génère une nouvelle clé de chiffrememt et la met dans le fichier `.env`.';
-    protected string $service     = 'Service de chiffrememt';
+    protected string $description = 'Génère une nouvelle clé de chiffrement et la met dans le fichier `.env`.';
+    protected string $service     = 'Service de chiffrement';
     protected array $options      = [
-        '--force, -f'  => ['Force l\'écrasement de clé existante dans le fichier `.env`.'],
-        '--length' => ['La longueur de la chaîne aléatoire qui doit être retournée en bytes.', 32],
-        '--prefix' => ['Prefix à ajouter à la clé encodée (doit être hex2bin ou base64).', 'hex2bin'],
-        '--show'   => ['Indique qu\'on souhaite afficher la clé générée dans le terminal après l\'avoir mis dans le fichier `.env`.'],
+        '--force, -f' => ['Force l\'écrasement de clé existante dans le fichier `.env`.'],
+        '--length'    => ['La longueur de la chaîne aléatoire qui doit être retournée en bytes.', 32],
+        '--prefix'    => ['Prefix à ajouter à la clé encodée (doit être hex2bin ou base64).', 'hex2bin'],
+        '--show'      => ['Indique qu\'on souhaite afficher la clé générée dans le terminal sans l\'écrire dans le fichier `.env`.'],
     ];
 
     /**
@@ -44,14 +44,20 @@ class GenerateKey extends Command
         $prefix = $this->option('prefix', 'hex2bin');
 
         if (! in_array($prefix, self::VALID_PREFIXES, true)) {
-            $prefix = $this->choice('Veuillez utiliser un prefixe validee.', self::VALID_PREFIXES); // @codeCoverageIgnore
+            $prefix = $this->choice('Veuillez utiliser un préfixe valide.', self::VALID_PREFIXES); // @codeCoverageIgnore
         }
 
         $length = $this->option('length', 32);
 
+        if ((! is_int($length) && (! is_string($length) || ! ctype_digit($length))) || (int) $length < 1) {
+            $this->writer->error('L\'option --length doit être un entier positif.', true);
+
+            return EXIT_ERROR;
+        }
+
         $this->task('Génération d\'une nouvelle clé de chiffrement');
 
-        $encodedKey = $this->generateRandomKey($prefix, $length);
+        $encodedKey = $this->generateRandomKey($prefix, (int) $length);
 
         if ($this->option('show')) {
             $this->writer->warn($encodedKey, true);
@@ -108,7 +114,7 @@ class GenerateKey extends Command
     }
 
     /**
-     * Writes the new encryption key to .env file.
+     * Écrit la nouvelle clé de chiffrement dans le fichier `.env`.
      */
     protected function writeNewEncryptionKeyToFile(string $key): bool
     {
@@ -127,6 +133,14 @@ class GenerateKey extends Command
             copy($baseEnv, $envFile);
         }
 
+        if (! is_writable($envFile)) {
+            $this->writer->warn('Le fichier `.env` n\'est pas accessible en écriture.');
+            $this->eol()->write('Voici votre nouvelle clé à la place: ');
+            $this->writer->warn($key, true);
+
+            return false;
+        }
+        
         return (new DotEnv($envPath))->update(['encryption.key' => $key]);
     }
 }
