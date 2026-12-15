@@ -38,11 +38,11 @@ return [
          * Vous pouvez activer ou désactiver la journalisation des données du contexte global,
          * provenant de la classe `BlitzPHP\Context\Context`.
          * Ces données sont automatiquement incluses dans les journaux et peuvent être définies
-         * via la méthode `set()` de la classe Context. C'est utile pour inclure des informations
+         * via la méthode `add()` (ou `set()`) de la classe Context. C'est utile pour inclure des informations
          * supplémentaires dans vos journaux, comme les identifiants d'utilisateur, de requête, etc.
          *
          * **REMARQUE :** Cela **N'INCLUT PAS** les données marquées comme cachées via la méthode
-         * `setHidden()` de la classe Context.
+         * `addHidden()` (ou `setHidden()`) de la classe Context.
          *
          * @var bool
          */

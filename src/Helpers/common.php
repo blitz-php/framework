@@ -122,11 +122,30 @@ if (! function_exists('single_service')) {
 
 if (! function_exists('context')) {
     /**
-     * Récupère l'instance partagée du contexte d'exécution courant.
+     * Récupère ou modifie le contexte d'exécution courant.
+     *
+     * - Sans argument : retourne l'instance partagée de {@see Context}.
+     * - Avec une chaîne : retourne la valeur associée (ou `$default` si absente).
+     * - Avec un tableau : ajoute les paires clé/valeur au contexte public et retourne l'instance.
+     *
+     * @param array<string, mixed>|string|null $key
+     *
+     * @return ($key is string ? mixed : Context)
      */
-    function context(): Context
+    function context(array|string|null $key = null, mixed $default = null): mixed
     {
-        return service('context');
+        /** @var Context $context */
+        $context = service('context');
+
+        if ($key === null) {
+            return $context;
+        }
+
+        if (is_array($key)) {
+            return $context->add($key);
+        }
+
+        return $context->get($key, $default);
     }
 }
 

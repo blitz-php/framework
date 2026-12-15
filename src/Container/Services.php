@@ -136,7 +136,7 @@ class Services extends BaseServices
     }
 
     /**
-     * The Context class provides a way to store and retrieve static data throughout requests.
+     * La classe Context permet de stocker et de récupérer des données tout au long du cycle d'exécution.
      */
     public static function context(bool $shared = true): Context
     {
@@ -144,7 +144,7 @@ class Services extends BaseServices
             return static::sharedInstance('context');
         }
 
-        return new Context();
+        return new Context(static::get('event'));
     }
 
     /**
