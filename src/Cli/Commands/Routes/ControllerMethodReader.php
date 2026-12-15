@@ -19,11 +19,17 @@ use ReflectionMethod;
  */
 final class ControllerMethodReader
 {
+    private bool $translateURIDashes;
+    private bool $translateUriToCamelCase;
+
     /**
      * @param string $namespace Namespace par défaut
      */
     public function __construct(private readonly string $namespace, private readonly array $httpMethods)
     {
+        $config                        = config('routing');
+        $this->translateURIDashes      = $config['translate_uri_dashes'] ?? false;
+        $this->translateUriToCamelCase = $config['translate_uri_to_camel_case'] ?? false;
     }
 
     /**
@@ -44,15 +50,17 @@ final class ControllerMethodReader
         $classShortname = $reflection->getShortName();
 
         $output     = [];
-        $classInUri = $this->getUriByClass($classname);
+        $classInUri = $this->convertClassNameToUri($classname);
 
         foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             $methodName = $method->getName();
 
             foreach ($this->httpMethods as $httpVerb) {
+                $httpVerb = strtolower($httpVerb);
+
                 if (str_starts_with($methodName, $httpVerb)) {
                     // Enleve le prefixe des verbes HTTP
-                    $methodInUri = lcfirst(substr($methodName, strlen($httpVerb)));
+                    $methodInUri = $this->convertMethodNameToUri($httpVerb, $methodName);
 
                     // Verifie si c'est la methode par defaut
                     if ($methodInUri === $defaultMethod) {
@@ -112,6 +120,9 @@ final class ControllerMethodReader
         return $output;
     }
 
+    /**
+     * @return array{array<string, bool>, string}
+     */
     private function getParameters(ReflectionMethod $method): array
     {
         $params      = [];
@@ -138,9 +149,9 @@ final class ControllerMethodReader
     /**
      * @phpstan-param class-string $classname
      *
-     * @return string Partie du chemin URI du ou des dossiers et du contrôleur
+     * @return string Chemin URI à partir des dossiers et du contrôleur
      */
-    private function getUriByClass(string $classname): string
+    private function convertClassNameToUri(string $classname): string
     {
         // retire le namespace
         $pattern = '/' . preg_quote($this->namespace, '/') . '/';
@@ -155,7 +166,35 @@ final class ControllerMethodReader
             $classPath .= lcfirst($part) . '/';
         }
 
-        return rtrim($classPath, '/');
+        $classUri = rtrim($classPath, '/');
+
+        return $this->translateToUri($classUri);
+    }
+
+    /**
+     * @return string URI path part from the method
+     */
+    private function convertMethodNameToUri(string $httpVerb, string $methodName): string
+    {
+        $methodUri = lcfirst(substr($methodName, strlen($httpVerb)));
+
+        return $this->translateToUri($methodUri);
+    }
+
+    /**
+     * @param string $string classname or method name
+     */
+    private function translateToUri(string $string): string
+    {
+        if ($this->translateUriToCamelCase) {
+            $string = strtolower(
+                preg_replace('/([a-z\d])([A-Z])/', '$1-$2', $string),
+            );
+        } elseif ($this->translateURIDashes) {
+            $string = str_replace('_', '-', $string);
+        }
+
+        return $string;
     }
 
     /**
@@ -177,7 +216,7 @@ final class ControllerMethodReader
         if ($classShortname === $defaultController) {
             $pattern                = '#' . preg_quote(lcfirst($defaultController), '#') . '\z#';
             $routeWithoutController = rtrim(preg_replace($pattern, '', $uriByClass), '/');
-            $routeWithoutController = $routeWithoutController ?: '/';
+            $routeWithoutController = $routeWithoutController !== '' ? $routeWithoutController : '/';
 
             [$params, $routeParams] = $this->getParameters($method);
 

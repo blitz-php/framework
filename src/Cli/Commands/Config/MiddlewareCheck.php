@@ -54,19 +54,74 @@ class MiddlewareCheck extends Command
         // PageNotFoundException
         if ($middlewares === ['<unknown>']) {
             $this->ierror('Impossible de trouver une route: ');
-            $this->colorize('"' . strtoupper($method) . ' ' . $route . '"', 'black');
+            $this->colorize(sprintf('"%s %s"', strtoupper($method), $route), 'black');
 
             return EXIT_ERROR;
         }
 
-        $this->table([
-            [
-                'Méthode'     => strtoupper($method),
-                'Route'       => $route,
-                'Middlewares' => implode(' ', $middlewares),
-            ],
-        ]);
+        $this->showTable($middlewareCollector, $middlewares, $method, $route);
+        $this->showFilterClasses($middlewareCollector, $method, $route);
 
         return EXIT_SUCCESS;
+    }
+
+    /**
+     * @param list<string> $middlewares
+     */
+    private function showTable(
+        MiddlewareCollector $middlewareCollector,
+        array $middlewares,
+        string $method,
+        string $route,
+    ): void {
+        $merged = $this->mergeFilters($middlewareCollector->getGlobalMiddlewares(), $middlewares);
+
+        $thead = ['Méthode', 'Route', 'Middlewares'];
+        $tbody = [
+            [
+                strtoupper($method),
+                $route,
+                implode(' ', $merged),
+            ],
+        ];
+
+        $this->table($thead, $tbody);
+    }
+
+    private function showFilterClasses(MiddlewareCollector $middlewareCollector, string $method, string $route): void
+    {
+        $merged = $this->mergeFilters(
+            $middlewareCollector->getGlobalMiddlewaresClasses(),
+            $middlewareCollector->getClasses($method, $route),
+        );
+
+        $this->cyan('Classes des middlewares:');
+        $this->write(implode(' → ', $merged));
+        $this->newLine();
+    }
+
+    /**
+     * Fusionne les middlewares globaux (mis en évidence) avec ceux de la route.
+     *
+     * @param list<string> $global
+     * @param list<string> $middlewares
+     *
+     * @return list<string>
+     */
+    private function mergeFilters(array $global, array $middlewares): array
+    {
+        return array_merge($this->highlight($global), $middlewares);
+    }
+
+    /**
+     * Applique une couleur de mise en évidence aux noms de middlewares fournis.
+     *
+     * @param list<string> $items
+     *
+     * @return list<string>
+     */
+    private function highlight(array $items): array
+    {
+        return array_map(fn (string $item): string => $this->color->warn($item), $items);
     }
 }

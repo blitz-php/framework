@@ -18,7 +18,17 @@ use BlitzPHP\Router\RouteCollection;
  */
 final class SampleURIGenerator
 {
+    /**
+     * Espace réservé inséré dans un segment d'URI d'exemple lorsqu'aucun exemple ne peut être résolu.
+     * L'URI obtenue ne correspond à aucune route, donc la commande ``klinge route:list``
+     * signale ses middlewares comme ``<unknown>``.
+     */
+    public const UNKNOWN_SAMPLE = '::unknown::';
+
     private readonly RouteCollection $routes;
+    private readonly PlaceholderSampleGenerator $sampleGenerator;
+    
+    private array $placeholderSamples;
 
     /**
      * Exemple de chemin URI pour l'espace réservé.
@@ -35,9 +45,18 @@ final class SampleURIGenerator
         'slug'     => 'abc-123',
     ];
 
-    public function __construct(?RouteCollection $routes = null)
+    /**
+     * Exemples résolus mémorisés, indexés par nom de placeholder.
+     *
+     * @var array<string, string>
+     */
+    private array $resolvedCache = [];
+
+    public function __construct(?RouteCollection $routes = null, array $placeholder_samples = [])
     {
-        $this->routes = $routes ?? service('routes');
+        $this->routes             = $routes ?? service('routes');
+        $this->placeholderSamples = $placeholder_samples !== [] ? $placeholder_samples : config('routing.placeholder_samples', []);
+        $this->sampleGenerator    = new PlaceholderSampleGenerator();
     }
 
     /**
@@ -49,13 +68,53 @@ final class SampleURIGenerator
     {
         $sampleUri = $routeKey;
 
+        if (str_contains($routeKey, '{locale}')) {
+            $sampleUri = str_replace(
+                '{locale}',
+                config('app.locale'),
+                $routeKey,
+            );
+        }
+
         foreach ($this->routes->getPlaceholders() as $placeholder => $regex) {
-            $sample = $this->samples[$placeholder] ?? '::unknown::';
+            $sample = $this->resolveSample($placeholder, $regex);
 
             $sampleUri = str_replace('(' . $regex . ')', $sample, $sampleUri);
         }
 
         // auto route
         return str_replace('[/...]', '/1/2/3/4/5', $sampleUri);
+    }
+
+    private function resolveSample(string $placeholder, string $regex): string
+    {
+        if (isset($this->resolvedCache[$placeholder])) {
+            return $this->resolvedCache[$placeholder];
+        }
+
+        $sample = $this->matchingSample($this->placeholderSamples[$placeholder] ?? null, $regex)
+            ?? $this->matchingSample($this->samples[$placeholder] ?? null, $regex)
+            ?? $this->sampleGenerator->generate($regex)
+            ?? self::UNKNOWN_SAMPLE;
+
+        $this->resolvedCache[$placeholder] = $sample;
+
+        return $sample;
+    }
+
+    /**
+     * Retourne l'exemple fourni lorsqu'il est défini et correspond à l'expression régulière
+     * du placeholder, sinon ``null`` afin de passer à la source suivante.
+     * Protège à la fois les exemples configurés et prédéfinis, puisqu'un nom prédéfini
+     * peut être redéfini avec une expression régulière différente via
+     * ``RouteCollection::addPlaceholder()``.
+     */
+    private function matchingSample(?string $sample, string $regex): ?string
+    {
+        if ($sample === null) {
+            return null;
+        }
+
+        return @preg_match('#^(?:' . $regex . ')$#', $sample) === 1 ? $sample : null;
     }
 }

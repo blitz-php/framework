@@ -22,6 +22,9 @@ use OutOfBoundsException;
 use Psr\Http\Server\MiddlewareInterface;
 use SeekableIterator;
 
+/**
+ * @template-implements SeekableIterator<int, MiddlewareInterface>
+ */
 class MiddlewareQueue implements Countable, SeekableIterator
 {
     /**
@@ -185,7 +188,7 @@ class MiddlewareQueue implements Countable, SeekableIterator
         }
 
         foreach ($this->queue as $i => $object) {
-            if ((is_string($object) && $object === $class) || is_a($object, $class)) {
+            if ((is_string($object) && $object === $class) || $object instanceof $class) {
                 $found = true;
                 break;
             }
@@ -195,7 +198,7 @@ class MiddlewareQueue implements Countable, SeekableIterator
             return $this->insertAt($i, $middleware);
         }
 
-        throw new LogicException(sprintf("No middleware matching '%s' could be found.", $class));
+        throw new LogicException(sprintf("Aucun middleware correspondant à '%s' n'a été trouvé.", $class));
     }
 
     /**
@@ -217,7 +220,7 @@ class MiddlewareQueue implements Countable, SeekableIterator
         }
 
         foreach ($this->queue as $i => $object) {
-            if ((is_string($object) && $object === $class) || is_a($object, $class)) {
+            if ((is_string($object) && $object === $class) || $object instanceof $class) {
                 $found = true;
                 break;
             }
@@ -241,13 +244,13 @@ class MiddlewareQueue implements Countable, SeekableIterator
     /**
      * {@inheritDoc}
      */
-    public function seek(int $position): void
+    public function seek(int $offset): void
     {
-        if (! isset($this->queue[$position])) {
-            throw new OutOfBoundsException(sprintf('Invalid seek position (%s).', $position));
+        if (! isset($this->queue[$offset])) {
+            throw new OutOfBoundsException(sprintf('Position de recherche invalide (%s).', $offset));
         }
 
-        $this->position = $position;
+        $this->position = $offset;
     }
 
     /**
@@ -359,6 +362,101 @@ class MiddlewareQueue implements Countable, SeekableIterator
     public function response(): Response
     {
         return $this->response;
+    }
+
+    /**
+     * Retourne la file actuelle des middlewares.
+     *
+     * @return list<Closure|MiddlewareInterface|string>
+     */
+    public function getQueue(): array
+    {
+        return array_values($this->queue);
+    }
+
+    /**
+     * Retourne les alias enregistrés.
+     *
+     * @return array<string, Closure|MiddlewareInterface|string>
+     */
+    public function getAliases(): array
+    {
+        return $this->aliases;
+    }
+
+    /**
+     * Retourne les groupes enregistrés.
+     *
+     * @return array<string, array>
+     */
+    public function getGroups(): array
+    {
+        return $this->groups;
+    }
+
+    /**
+     * Développe récursivement les noms de groupes dans une liste de middlewares.
+     *
+     * @param array<int|string, Closure|MiddlewareInterface|string> $names
+     * @param array<string, true>                                   $visited
+     *
+     * @return list<Closure|MiddlewareInterface|string>
+     */
+    public function expandNames(array $names, array &$visited = []): array
+    {
+        $expanded = [];
+
+        foreach ($names as $middleware) {
+            if (is_string($middleware) && isset($this->groups[$middleware]) && is_array($this->groups[$middleware])) {
+                if (isset($visited[$middleware])) {
+                    continue;
+                }
+
+                $visited[$middleware] = true;
+
+                foreach ($this->expandNames($this->groups[$middleware], $visited) as $groupMiddleware) {
+                    $expanded[] = $groupMiddleware;
+                }
+
+                continue;
+            }
+
+            $expanded[] = $middleware;
+        }
+
+        return $expanded;
+    }
+
+    /**
+     * Résout un nom de middleware (alias[:args], nom de classe, instance ou Closure) en nom de classe.
+     */
+    public function resolveToClassName(Closure|MiddlewareInterface|string $middleware): string
+    {
+        if ($middleware instanceof Closure) {
+            return 'Closure';
+        }
+
+        if ($middleware instanceof MiddlewareInterface) {
+            return $middleware::class;
+        }
+
+        [$name, $options] = explode(':', $middleware, 2) + [1 => null];
+
+        if (isset($this->aliases[$name])) {
+            $resolved = $this->aliases[$name];
+
+            if ($resolved instanceof Closure) {
+                $class = 'Closure';
+            } elseif (is_object($resolved)) {
+                $class = $resolved::class;
+            } else {
+                $class = (string) $resolved;
+            }
+        } else {
+            $class = $name;
+        }
+
+        return $options !== null ? $class . ':' . $options : $class;
     }
 
     /**

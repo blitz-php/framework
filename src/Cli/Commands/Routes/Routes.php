@@ -70,8 +70,12 @@ class Routes extends Command
         'POST'    => Color::YELLOW,
         'PUT'     => Color::YELLOW,
         'PATCH'   => Color::YELLOW,
+        'QUERY'   => Color::CYAN,
         'DELETE'  => Color::RED,
     ];
+
+    private MiddlewareCollector $middlewareCollector;
+    private SampleURIGenerator $uriGenerator;
 
     /**
      * {@inheritDoc}
@@ -82,81 +86,91 @@ class Routes extends Command
             Services::override(Request::class, service('request')->withHeader('HTTP_HOST', $host));
         }
 
-        if ([] === $routes = $this->collectRoutes($collection = service('routes')->loadRoutes())) {
+        $collection                = service('routes')->loadRoutes();
+        $this->middlewareCollector = new MiddlewareCollector();
+        $this->uriGenerator        = new SampleURIGenerator();
+
+        if ([] === $routes = $this->collectRoutes($collection)) {
             $this->error("Votre application n'a pas de routes.");
 
-            return;
+            return EXIT_SUCCESS;
         }
 
         $total = count($routes);
 
-        if ([] === $routes = $this->getRoutes($routes, new SampleURIGenerator($collection))) {
+        if ([] === $routes = $this->getRoutes($routes)) {
             $this->error("Votre application n'a pas de routes correspondant aux critères donnés.");
 
-            return;
+            return EXIT_SUCCESS;
         }
 
         $this->displayRoutes($routes, $total);
+
+        return EXIT_SUCCESS;
     }
 
     /**
      * Collecte les routes et les routes découvertes automatiquement.
+     *
+     * @return list<array<int|string, mixed>>
      */
     protected function collectRoutes(RouteCollection $collection): array
     {
-        $definedRouteCollector = new DefinedRouteCollector($collection);
-        $routes                = $definedRouteCollector->collect();
+        $routes = [];
+
+        foreach ((new DefinedRouteCollector($collection))->collect() as $route) {
+            $sampleUri   = $this->uriGenerator->get($route['route']);
+            $middlwares  = $this->middlewareCollector->get($route['method'], $sampleUri);
+
+            $routes[] = [
+                'method'     => strtoupper($route['method']),
+                'route'      => $route['route'],
+                'uri'        => $sampleUri,
+                'name'       => $route['route'] === $route['name'] ? '»' : $route['name'],
+                'handler'    => $route['handler'],
+                'middleware' => $this->basenames($middlwares),
+            ];
+        }
 
         if ($collection->shouldAutoRoute()) {
-            $methods = $this->option('method') ? [$this->option('method')] : Router::HTTP_METHODS;
-
-            $autoRouteCollector = new AutoRouteCollector(
-                $collection->getDefaultNamespace(),
-                $collection->getDefaultController(),
-                $collection->getDefaultMethod(),
-                $methods,
-                $collection->getRegisteredControllers('*'),
-            );
-
-            $autoRoutes = $autoRouteCollector->get();
-
-            // Verification des routes de modules
-            if ([] !== $routingConfig = config('routing')) {
-                foreach ($routingConfig['module_routes'] as $uri => $namespace) {
-                    $autoRouteCollector = new AutoRouteCollector(
-                        $namespace,
-                        $collection->getDefaultController(),
-                        $collection->getDefaultMethod(),
-                        $methods,
-                        $collection->getRegisteredControllers('*'),
-                        $uri,
-                    );
-
-                    $autoRoutes = [...$autoRoutes, ...$autoRouteCollector->get()];
-                }
-            }
-
-            foreach ($autoRoutes as $route) {
-                $routes[] = [
-                    'method'     => $route[0],
-                    'route'      => $route[1],
-                    'name'       => $route[2],
-                    'handler'    => $route[3],
-                    'middleware' => $route[4],
-                ];
-            }
+            $routes = [...$routes, ...$this->collectAutoRoutes($collection)];
         }
 
         return $routes;
     }
 
     /**
+     * @return list<list<string>>
+     */
+    private function collectAutoRoutes(RouteCollection $collection): array
+    {
+        $methods       = $this->option('method') ? [$this->option('method')] : Router::HTTP_METHODS;
+        $module_routes = array_merge([$collection->getDefaultNamespace()], config('routing.module_routes', []));
+        $autoRoutes    = [];
+
+        foreach ($module_routes as $uri => $namespace) {
+            $autoRouteCollector = new AutoRouteCollector(
+                $namespace,
+                $collection->getDefaultController(),
+                $collection->getDefaultMethod(),
+                $methods,
+                $collection->getRegisteredControllers('*'),
+                is_int($uri) ? '' : $uri,
+            );
+
+            $autoRoutes = [...$autoRoutes, ...$autoRouteCollector->get()];
+        }
+        
+        return $autoRoutes;
+    }
+
+    /**
      * Compiler les routes dans un format affichable.
      */
-    protected function getRoutes(array $routes, SampleURIGenerator $uriGenerator): array
+    protected function getRoutes(array $routes): array
     {
         $routes = collect($routes)
-            ->map(fn ($route): ?array => $this->getRouteInformation($route, $uriGenerator, new MiddlewareCollector()))
+            ->map(fn ($route): ?array => $this->getRouteInformation($route))
             ->filter()
             ->all();
 
@@ -176,21 +190,32 @@ class Routes extends Command
     /**
      * Obtenir les informations relatives à une route donnée.
      */
-    protected function getRouteInformation(array $route, SampleURIGenerator $uriGenerator, MiddlewareCollector $middlewareCollector): ?array
+    protected function getRouteInformation(array $route): ?array
     {
+        if (! array_key_exists('route', $route)) {
+            $route = [
+                'method'     => $route[0] ?? '',
+                'route'      => $route[1] ?? '',
+                'name'       => $route[2] ?? '',
+                'handler'    => $route[3] ?? '',
+                'middleware' => $route[4] ?? '',
+            ];
+        }
+
+        $sampleUri = $route['uri'] ?? $this->uriGenerator->get($route['route']);
+
         if (! isset($route['middleware'])) {
-            $sampleUri           = $uriGenerator->get($route['route']);
-            $middlewares         = $middlewareCollector->get($route['method'], $sampleUri);
-            $route['middleware'] = implode(' ', array_map(Helpers::classBasename(...), $middlewares));
+            $middlewares         = $this->middlewareCollector->get((string) strtok((string) $route['method'], '('), $sampleUri);
+            $route['middleware'] = $this->basenames($middlewares);
         }
 
         return $this->filterRoute([
             'domain'     => $route['domain'] ?? '',
             'method'     => $route['method'],
             'route'      => $route['route'],
-            'uri'        => $sampleUri ?? '',
+            'uri'        => $sampleUri,
             'name'       => $route['name'],
-            'handler'    => ltrim($route['handler'], '\\'),
+            'handler'    => is_string($route['handler']) ? ltrim($route['handler'], '\\') : $route['handler'],
             'middleware' => $route['middleware'],
             'vendor'     => $this->isVendorRoute($route),
         ]);
@@ -304,8 +329,9 @@ class Routes extends Command
         $verbose         = $this->option('verbosity');
 
         foreach ($routes->toArray() as $route) {
-            $left = implode('', [
-                $this->color->line(str_pad($route['method'], $maxMethodLength), ['fg' => $this->verbColors[$route['method']]]),
+            $methodColor = $this->verbColors[(string) strtok((string) $route['method'], '(')] ?? Color::WHITE;
+            $left        = implode('', [
+                $this->color->line(str_pad($route['method'], $maxMethodLength), ['fg' => $methodColor]),
                 ' ',
                 $route['route'],
             ]);
@@ -354,5 +380,13 @@ class Routes extends Command
             }
         }
         $this->border(char: '*');
+    }
+
+    /**
+     * @param list<string> $middlewares
+     */
+    private function basenames(array $middlewares): string
+    {
+        return implode(' ', array_map(Helpers::classBasename(...), $middlewares));
     }
 }
