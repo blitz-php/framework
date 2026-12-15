@@ -540,6 +540,90 @@ class Cache implements ArrayAccess, LockProviderInterface, RepositoryInterface
     }
 
     /**
+     * Récupère un élément du cache selon le modèle « Stale-While-Revalidate ».
+     *
+     * Tant que la durée fraîche ($ttl[0]) n'est pas écoulée, la valeur est retournée directement.
+     * Entre $ttl[0] et $ttl[1], la valeur périmée est retournée immédiatement et un rafraîchissement
+     * protégé par verrou atomique est planifié en différé via `defer()` après l'envoi de la réponse.
+     *
+     * @template TCacheValue
+     *
+     * @param array{0: DateTimeInterface|DateInterval|int, 1: DateTimeInterface|DateInterval|int} $ttl
+     * @param callable(): TCacheValue                                                            $callback
+     * @param array{seconds?: int, owner?: string}|null                                          $lock
+     *
+     * @return TCacheValue
+     *
+     * @throws InvalidArgumentException Si le tableau $ttl ne contient pas au moins deux durées.
+     */
+    public function flexible(UnitEnum|string $key, array $ttl, callable $callback, ?array $lock = null, bool $alwaysDefer = false): mixed
+    {
+        $ttl = array_values($ttl);
+
+        if (count($ttl) < 2) {
+            throw new InvalidArgumentException('La méthode flexible() attend un tableau de deux durées [fraîcheur, grâce].');
+        }
+
+        $keyStr       = (string) $this->enumValue($key);
+        $freshSeconds = $this->getSeconds($ttl[0]);
+        $staleSeconds = max($freshSeconds, $this->getSeconds($ttl[1]));
+        $createdKey   = 'blitz_cache_flexible_created_' . $keyStr;
+
+        $items   = $this->many([$keyStr, $createdKey]);
+        $value   = $items[$keyStr] ?? null;
+        $created = $items[$createdKey] ?? null;
+        $now     = Date::now()->getTimestamp();
+
+        if ($value === null || $created === null) {
+            $value = $callback();
+
+            $this->putMany([
+                $keyStr     => $value,
+                $createdKey => $now,
+            ], $staleSeconds);
+
+            return $value;
+        }
+
+        if (($created + $freshSeconds) > $now) {
+            return $value;
+        }
+
+        $refresh = function () use ($keyStr, $createdKey, $created, $staleSeconds, $callback, $lock): void {
+            $doRefresh = function () use ($keyStr, $createdKey, $created, $staleSeconds, $callback): void {
+                if ($this->get($createdKey) !== $created) {
+                    return;
+                }
+
+                $newValue = $callback();
+
+                $this->putMany([
+                    $keyStr     => $newValue,
+                    $createdKey => Date::now()->getTimestamp(),
+                ], $staleSeconds);
+            };
+
+            try {
+                $this->lock(
+                    'blitz_cache_flexible_lock_' . $keyStr,
+                    (int) ($lock['seconds'] ?? 0),
+                    $lock['owner'] ?? null
+                )->get($doRefresh);
+            } catch (BadMethodCallException) {
+                $doRefresh();
+            }
+        };
+
+        if (function_exists('defer')) {
+            defer($refresh, 'blitz_cache_flexible_' . $keyStr, $alwaysDefer);
+        } else {
+            $refresh();
+        }
+
+        return $value;
+    }
+
+    /**
      * Définit la date d'expiration d'un élément mis en cache.
      */
     public function touch(UnitEnum|string $key, DateTimeInterface|DateInterval|int $ttl): bool

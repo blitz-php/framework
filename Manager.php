@@ -58,6 +58,7 @@ class Manager implements CacheInterface
         'apcu'      => Handlers\Apcu::class,
         'array'     => Handlers\ArrayHandler::class,
         'dummy'     => Handlers\Dummy::class,
+        'failover'  => Handlers\FailoverHandler::class,
         'file'      => Handlers\File::class,
         'memcached' => Handlers\Memcached::class,
         'redis'     => Handlers\RedisHandler::class,
@@ -617,5 +618,21 @@ class Manager implements CacheInterface
         $backend = $this->factory();
 
         return method_exists($backend, 'reconnect') ? $backend->reconnect() : true;
+    }
+
+    /**
+     * Retourne le gestionnaire de cache actif.
+     */
+    public function getHandler(): CacheInterface
+    {
+        return $this->factory();
+    }
+
+    /**
+     * Transfère les appels dynamiques vers le gestionnaire de cache actif.
+     */
+    public function __call(string $method, array $parameters = []): mixed
+    {
+        return $this->factory()->{$method}(...$parameters);
     }
 }
