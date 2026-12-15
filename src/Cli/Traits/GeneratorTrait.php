@@ -186,7 +186,7 @@ trait GeneratorTrait
             // @codeCoverageIgnoreStart
             $this->warning(lang('CLI.generator.usingBlitzNamespace'));
 
-            if (! $this->confirm('Are you sure you want to continue?')) {
+            if (! $this->confirm(lang('CLI.generator.confirmContinue'))) {
                 $this->eol()->warning(lang('CLI.generator.cancelOperation'));
 
                 return;
@@ -321,11 +321,12 @@ trait GeneratorTrait
     {
         $template = $this->prepare($class);
 
-        if ($this->sortImports && preg_match('/(?P<imports>(?:^use [^;]+;$\n?)+)/m', $template, $match)) {
-            $imports = explode("\n", trim($match['imports']));
+        if ($this->sortImports && preg_match('/(?P<imports>(?:^use [^;]+;\r?$\n?)+)/m', $template, $match)) {
+            $eol     = str_contains($match['imports'], "\r\n") ? "\r\n" : "\n";
+            $imports = explode("\n", str_replace("\r\n", "\n", trim($match['imports'])));
             sort($imports);
 
-            return str_replace(trim($match['imports']), implode("\n", $imports), $template);
+            return str_replace(trim($match['imports']), implode($eol, $imports), $template);
         }
 
         return $template;
@@ -336,7 +337,7 @@ trait GeneratorTrait
      */
     protected function buildPath(string $class): string
     {
-        $namespace = trim(str_replace('/', '\\', $this->option('namespace', APP_NAMESPACE)), '\\');
+        $namespace = $this->getNamespace();
 
         // Vérifier que le namespace est réellement défini et que nous ne sommes pas en train de taper du charabia.
         $base = service('autoloader')->getNamespace($namespace);
@@ -415,6 +416,8 @@ trait GeneratorTrait
          * @see https://regex101.com/r/a5KNCR/1
          */
         $pattern = sprintf('/([a-z][a-z0-9_\/\\\\]+)(%s)$/i', $component);
+
+        $class ??= '';
 
         if (preg_match($pattern, $class, $matches) === 1) {
             $class = $matches[1] . ucfirst($matches[2]);

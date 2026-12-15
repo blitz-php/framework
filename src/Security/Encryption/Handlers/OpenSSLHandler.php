@@ -12,11 +12,15 @@
 namespace BlitzPHP\Security\Encryption\Handlers;
 
 use BlitzPHP\Exceptions\EncryptionException;
+use SensitiveParameter;
 
 /**
  * Gestionnaire de chiffrement basé sur la librairie OpenSSL
  *
  * @credit <a href="http://www.codeigniter.com">CodeIgniter 4.4 - \CodeIgniter\Encryption\Handlers\OpenSSLHandler</a>
+ *
+ * @property-read string $cipher
+ * @property-read string $key
  */
 class OpenSSLHandler extends BaseHandler
 {
@@ -28,7 +32,7 @@ class OpenSSLHandler extends BaseHandler
     /**
      * Liste des algorithmes HMAC pris en charge
      *
-     * @var array [name => digest size]
+     * @var array<string, int> [name => digest size]
      */
     protected array $digestSize = [
         'SHA224' => 28,
@@ -62,14 +66,14 @@ class OpenSSLHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function encrypt(string $data, array|string|null $params = null): string
+    public function encrypt(#[SensitiveParameter] string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
         // Autoriser le remplacement de clé
         $key = $params !== null
             ? (is_array($params) && isset($params['key']) ? $params['key'] : $params)
             : $this->key;
 
-        if ($key === '' || $key === '0') {
+        if (! is_string($key) || in_array($key, ['', '0'], true)) {
             throw EncryptionException::needsStarterKey();
         }
 
@@ -77,7 +81,7 @@ class OpenSSLHandler extends BaseHandler
         $encryptKey = hash_hkdf($this->digest, $key, 0, $this->encryptKeyInfo);
 
         // cryptage de base
-        $iv = ($ivSize = openssl_cipher_iv_length($this->cipher)) ? openssl_random_pseudo_bytes($ivSize) : null;
+        $iv = ($ivSize = openssl_cipher_iv_length($this->cipher)) ? random_bytes($ivSize) : null;
 
         $data = openssl_encrypt($data, $this->cipher, $encryptKey, OPENSSL_RAW_DATA, $iv);
 
@@ -98,14 +102,14 @@ class OpenSSLHandler extends BaseHandler
     /**
      * {@inheritDoc}
      */
-    public function decrypt(string $data, array|string|null $params = null): string
+    public function decrypt(string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
         // Autoriser le remplacement de clé
         $key = $params !== null
             ? (is_array($params) && isset($params['key']) ? $params['key'] : $params)
             : $this->key;
 
-        if ($key === '' || $key === '0') {
+        if (! is_string($key) || in_array($key, ['', '0'], true)) {
             throw EncryptionException::needsStarterKey();
         }
 
@@ -125,6 +129,9 @@ class OpenSSLHandler extends BaseHandler
         }
 
         $data = $this->rawData ? $data : base64_decode($data, true);
+        if ($data === false) {
+            throw EncryptionException::authenticationFailed();
+        }
 
         if ($ivSize = openssl_cipher_iv_length($this->cipher)) {
             $iv   = self::substr($data, 0, $ivSize);

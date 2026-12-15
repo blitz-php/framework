@@ -61,6 +61,8 @@ final class HotReloader
 
     /**
      * Envoyer un événement au navigateur.
+     *
+     * @param array<string, string> $data
      */
     private function sendEvent(string $event, array $data): void
     {

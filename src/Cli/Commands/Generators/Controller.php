@@ -86,7 +86,7 @@ class Controller extends GeneratorCommand
             ['{useStatement}', '{extends}'],
             [$useStatement, $extends],
             [
-                'type'      => $rest,
+                'type'      => $bare ? null : $rest,
                 'invokable' => $this->option('invokable'),
             ],
         );

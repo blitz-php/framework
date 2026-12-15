@@ -42,6 +42,17 @@ class HistoryCollector extends BaseCollector
 
     /**
      * Fichiers d'historique
+     * 
+     * @var list<array{
+     *   time: string,
+     *   datetime: string,
+     *   active: bool,
+     *   status: mixed,
+     *   method: mixed,
+     *   url: mixed,
+     *   isAJAX: string,
+     *   contentType: mixed
+     * }>
      */
     protected array $files = [];
 
@@ -51,7 +62,7 @@ class HistoryCollector extends BaseCollector
      * @param string $current Heure actuelle de l'historique
      * @param int    $limit   Fichiers d'historique max.
      */
-    public function setFiles(string $current, int $limit = 20)
+    public function setFiles(string $current, int $limit = 20): void
     {
         $filenames = glob(FRAMEWORK_STORAGE_PATH . 'debugbar/debugbar_*.json');
 
@@ -63,7 +74,9 @@ class HistoryCollector extends BaseCollector
 
             // Les fichiers les plus anciens seront supprimés
             if ($limit >= 0 && $counter > $limit) {
-                unlink($filename);
+                if (is_file($filename)) {
+                    @unlink($filename);
+                }
 
                 continue;
             }
@@ -95,6 +108,17 @@ class HistoryCollector extends BaseCollector
 
     /**
      * {@inheritDoc}
+     *
+     * @return array{files: list<array{
+     *   time: string,
+     *   datetime: string,
+     *   active: bool,
+     *   status: mixed,
+     *   method: mixed,
+     *   url: mixed,
+     *   isAJAX: string,
+     *   contentType: mixed
+     * }>}
      */
     public function display(): array
     {

@@ -82,6 +82,15 @@ abstract class Method
     public const POST = 'POST';
 
     /**
+     * Sûr : Oui
+     * Idempotent : Oui
+     * Cacheable : Oui
+     *
+     * @see https://www.ietf.org/archive/id/draft-ietf-httpbis-safe-method-w-body-02.html
+     */
+    public const QUERY = 'QUERY';
+
+    /**
      * Sûr : Non
      * Idempotent : Oui
      * Cacheable : Non
@@ -110,6 +119,7 @@ abstract class Method
             'patch'   => self::PATCH,
             'post'    => self::POST,
             'put'     => self::PUT,
+            'query'   => self::QUERY,
             'trace'   => self::TRACE,
             default   => throw new InvalidArgumentException('Nom de methode inconnu'),
         };
@@ -118,7 +128,7 @@ abstract class Method
     /**
      * Renvoie la liste de toutes les methodes HTTP.
      *
-     * @return list<string>
+     * @return list<uppercase-string>
      */
     public static function all(): array
     {
@@ -131,6 +141,7 @@ abstract class Method
             self::PATCH,
             self::POST,
             self::PUT,
+            self::QUERY,
             self::TRACE,
         ];
     }

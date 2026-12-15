@@ -21,14 +21,14 @@ class Iterator
     /**
      * Stocke les tests que nous devons exécuter.
      *
-     * @var array<string, Closure>
+     * @var array<string, Closure(): mixed>
      */
     protected array $tests = [];
 
     /**
      * Stocke les résultats de chacun des tests.
      *
-     * @var array<string, array>
+     * @var array<string, array{time: float, memory: int, n: int}>
      */
     protected array $results = [];
 
@@ -36,8 +36,10 @@ class Iterator
      * Ajoute un test à exécuter.
      *
      * Les tests sont simplement des fermetures permettant à l'utilisateur de définir n'importe quelle séquence de choses qui se produiront pendant le test.
+     *
+     * @param Closure(): mixed $closure
      */
-    public function add(string $name, Closure $closure): self
+    public function add(string $name, Closure $closure): static
     {
         $name = strtolower($name);
 
@@ -87,7 +89,7 @@ class Iterator
     public function getReport(): string
     {
         if ($this->results === []) {
-            return 'No results to display.';
+            return 'Aucun résultat à afficher.';
         }
 
         helper('number');

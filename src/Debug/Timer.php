@@ -11,12 +11,14 @@
 
 namespace BlitzPHP\Debug;
 
-use RuntimeException;
+use BlitzPHP\Exceptions\RuntimeException;
 
 class Timer
 {
     /**
      * Liste de toutes les minuteries.
+     *
+     * @var array<string, array{start: float, end: float|null}>
      */
     protected array $timers = [];
 
@@ -26,13 +28,13 @@ class Timer
      * Plusieurs appels peuvent être effectués vers cette méthode afin que plusieurs
      * les points d'exécution peuvent être mesurés.
      *
-     * @param string $name Le nom de cette minuterie.
-     * @param float  $time Permet à l'utilisateur de fournir du temps.
+     * @param string     $name Le nom de cette minuterie.
+     * @param float|null $time Permet à l'utilisateur de fournir du temps.
      */
-    public function start(string $name, ?float $time = null): self
+    public function start(string $name, ?float $time = null): static
     {
         $this->timers[strtolower($name)] = [
-            'start' => empty($time) ? microtime(true) : $time,
+            'start' => $time ?? microtime(true),
             'end'   => null,
         ];
 
@@ -47,12 +49,12 @@ class Timer
      *
      * @param string $name Le nom de cette minuterie.
      */
-    public function stop(string $name): self
+    public function stop(string $name): static
     {
         $name = strtolower($name);
 
-        if (empty($this->timers[$name])) {
-            throw new RuntimeException('Cannot stop timer: invalid name given.');
+        if (! isset($this->timers[$name])) {
+            throw new RuntimeException('Impossible d\'arreter la minuterie : ' . $name . ' n\'existe pas.');
         }
 
         $this->timers[$name]['end'] = microtime(true);
@@ -74,7 +76,7 @@ class Timer
     {
         $name = strtolower($name);
 
-        if (empty($this->timers[$name])) {
+        if (! isset($this->timers[$name])) {
             return null;
         }
 
@@ -83,12 +85,15 @@ class Timer
 
     /**
      * Renvoie le tableau des minuteurs, avec la durée pré-calculée pour vous.
+     *
+     * @return array<string, array{start: float, end: float, duration: float}>
      */
     public function getTimers(int $decimals = 4): array
     {
         $timers = $this->timers;
 
         foreach ($timers as &$timer) {
+            $timer['end'] ??= microtime(true);
             $timer['duration'] = $this->getDuration($timer, $decimals);
         }
 
@@ -127,10 +132,8 @@ class Timer
      */
     private function getDuration(array $timer, int $decimals = 4): float
     {
-        if (empty($timer['end'])) {
-            $timer['end'] = microtime(true);
-        }
+        $timer['end'] ??= microtime(true);
 
-        return (float) number_format($timer['end'] - $timer['start'], $decimals);
+        return (float) number_format($timer['end'] - $timer['start'], $decimals, '.', '');
     }
 }

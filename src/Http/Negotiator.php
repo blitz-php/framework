@@ -46,7 +46,7 @@ class Negotiator
      *
      * @param ServerRequest $request Instance de la requête serveur
      */
-    public function setRequest(ServerRequest $request): self
+    public function setRequest(ServerRequest $request): static
     {
         $this->request = $request;
 
@@ -76,7 +76,7 @@ class Negotiator
      * Compare les jeux de caractères supportés par l'application avec ceux demandés
      * par le client dans l'en-tête Accept-Charset.
      *
-     * @param array $supported Tableau des jeux de caractères supportés par l'application
+     * @param list<string> $supported Tableau des jeux de caractères supportés par l'application
      *
      * @return string Le meilleur jeu de caractères correspondant
      */
@@ -99,7 +99,7 @@ class Negotiator
      * Compare les encodages supportés par l'application avec ceux demandés
      * par le client dans l'en-tête Accept-Encoding.
      *
-     * @param array $supported Tableau des encodages supportés par l'application
+     * @param list<string> $supported Tableau des encodages supportés par l'application
      *
      * @return string Le meilleur encodage correspondant
      */
@@ -116,7 +116,7 @@ class Negotiator
      * Compare les langues supportées par l'application avec celles demandées
      * par le client dans l'en-tête Accept-Language.
      *
-     * @param array $supported Tableau des langues supportées par l'application
+     * @param list<string> $supported Tableau des langues supportées par l'application
      *
      * @return string La meilleure langue correspondante
      */
@@ -135,10 +135,10 @@ class Negotiator
      *
      * Portions de ce code basées sur la bibliothèque Aura.Accept.
      *
-     * @param array       $supported    Tableau des valeurs supportées par l'application
-     * @param string|null $header       Chaîne de l'en-tête Accept* à analyser
-     * @param bool        $enforceTypes Si true, compare les types et sous-types de média
-     * @param bool        $strictMatch  Si true, retourne une chaîne vide si aucun match n'est trouvé.
+     * @param list<string> $supported    Tableau des valeurs supportées par l'application
+     * @param string|null  $header       Chaîne de l'en-tête Accept* à analyser
+     * @param bool         $enforceTypes Si true, compare les types et sous-types de média
+     * @param bool         $strictMatch  Si true, retourne une chaîne vide si aucun match n'est trouvé.
      *                                  Si false, retourne le premier élément supporté.
      *
      * @return string La meilleure correspondance

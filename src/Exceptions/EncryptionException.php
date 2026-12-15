@@ -11,71 +11,57 @@
 
 namespace BlitzPHP\Exceptions;
 
-use RuntimeException;
-
 /**
  * Encryption exception
  */
-class EncryptionException extends RuntimeException implements ExceptionInterface
+class EncryptionException extends RuntimeException
 {
     use DebugTraceableTrait;
 
     /**
      * Lancée lorsqu'aucun pilote n'est présent dans la session de chiffrement active.
-     *
-     * @return static
      */
-    public static function noDriverRequested()
+    public static function noDriverRequested(): static
     {
         return new static(lang('Encryption.noDriverRequested'));
     }
 
     /**
      * Lancé lorsque le gestionnaire demandé n'est pas disponible.
-     *
-     * @return static
      */
-    public static function noHandlerAvailable(string $handler)
+    public static function noHandlerAvailable(string $handler): static
     {
         return new static(lang('Encryption.noHandlerAvailable', [$handler]));
     }
 
     /**
      * Lancé lorsque le gestionnaire demandé est inconnu.
-     *
-     * @return static
      */
-    public static function unKnownHandler(?string $driver = null)
+    public static function unKnownHandler(?string $driver = null): static
     {
         return new static(lang('Encryption.unKnownHandler', [$driver]));
     }
 
     /**
      * Lancée lorsqu'aucune clé de démarrage n'est fournie pour la session de chiffrement en cours.
-     *
-     * @return static
      */
-    public static function needsStarterKey()
+    public static function needsStarterKey(): static
     {
         return new static(lang('Encryption.starterKeyNeeded'));
     }
 
     /**
      * Lancée lors du décryptage des données lorsqu'un problème ou une erreur s'est produite.
-     *
-     * @return static
      */
-    public static function authenticationFailed()
+    public static function authenticationFailed(): static
     {
         return new static(lang('Encryption.authenticationFailed'));
     }
 
     /**
      * Lancée lors du cryptage des données lorsqu'un problème ou une erreur s'est produite.
-     *
-     * @return static
      */
-    public static function encryptionFailed()
+    public static function encryptionFailed(): static
     {
         return new static(lang('Encryption.encryptionFailed'));
     }

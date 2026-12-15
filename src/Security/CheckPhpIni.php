@@ -41,6 +41,10 @@ class CheckPhpIni
         return self::outputForWeb($output, $thead, $tbody);
     }
 
+    /**
+     * @param array<string, array{global: string, current: string, recommended: string, remark: string}> $output
+     * @param array{string, string, string, string, string}                                              $thead
+     */
     private static function outputForCli(array $output, array $thead, array $tbody): array
     {
         $color = new Color();
@@ -74,8 +78,14 @@ class CheckPhpIni
         return $table;
     }
 
+    /**
+     * @param array<string, array{global: string, current: string, recommended: string, remark: string}> $output
+     * @param array{string, string, string, string, string}                                              $thead
+     */
     private static function outputForWeb(array $output, array $thead, array $tbody): string
     {
+        $tbody = [];
+
         foreach ($output as $directive => $values) {
             $current        = $values['current'];
             $notRecommended = false;
@@ -102,12 +112,8 @@ class CheckPhpIni
             ];
         }
 
-        /* $table    = new Table();
-        $template = [
-            'table_open' => '<table border="1" cellpadding="4" cellspacing="0">',
-        ];
-        $table->setTemplate($template);
-
+        /* $table = new Table();
+        $table->setTemplate(['table_open' => '<table border="1" cellpadding="4" cellspacing="0">']);
         $table->setHeading($thead);
 
         return '<pre>' . $table->generate($tbody) . '</pre>'; */
@@ -117,6 +123,8 @@ class CheckPhpIni
 
     /**
      * @internal Utilisé uniquement à des fins de test.
+     * 
+     * @return array<string, array{global: string, current: string, recommended: string, remark: string}>
      */
     public static function checkIni(?string $argument = null): array
     {

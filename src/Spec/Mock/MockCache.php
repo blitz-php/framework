@@ -46,7 +46,7 @@ class MockCache extends BaseHandler implements CacheInterface
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         return array_key_exists($key, $this->cache) ? $this->cache[$key] : null;
     }
@@ -60,7 +60,7 @@ class MockCache extends BaseHandler implements CacheInterface
             return false;
         }
 
-        $key = $this->_key($key);
+        $key = $this->key($key);
         $ttl = $ttl instanceof DateInterval ? $ttl->s : $ttl;
 
         $this->cache[$key]       = $value;
@@ -74,7 +74,7 @@ class MockCache extends BaseHandler implements CacheInterface
      */
     public function delete(string $key): bool
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         if (! isset($this->cache[$key])) {
             return false;
@@ -107,9 +107,9 @@ class MockCache extends BaseHandler implements CacheInterface
     /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): int|false
     {
-        $key  = $this->_key($key);
+        $key  = $this->key($key);
         $data = $this->cache[$key] ?: null;
 
         if ($data === null) {
@@ -128,9 +128,9 @@ class MockCache extends BaseHandler implements CacheInterface
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): int|false
     {
-        $key = $this->_key($key);
+        $key = $this->key($key);
 
         $data = $this->cache[$key] ?: null;
 

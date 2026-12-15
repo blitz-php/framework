@@ -46,7 +46,7 @@ final class Environment extends Command
             $this->write('Votre environnement est actuellement défini comme: ');
             $this->ok(config('app.environment'))->eol();
 
-            return;
+            return EXIT_SUCCESS;
         }
 
         $env = strtolower($env);
@@ -56,26 +56,28 @@ final class Environment extends Command
             $this->fail('Vous ne pourrez pas exécuter klinge sous un environnement « test ».');
             $this->newLine();
 
-            return;
+            return EXIT_ERROR;
         }
 
         if (! in_array($env, self::$knownTypes, true)) {
             $this->error(sprintf('Type d\'environnement non valide "%s". Attendu un des "%s".', $env, implode('" et "', self::$knownTypes)));
             $this->newLine();
 
-            return;
+            return EXIT_ERROR;
         }
 
         if (! $this->writeNewEnvironmentToEnvFile($env)) {
             $this->error('Erreur dans l\'écriture nouvel environnement dans le fichier `.env`.');
             $this->newLine();
 
-            return;
+            return EXIT_ERROR;
         }
 
         $this->success(sprintf('Environnement est modifié avec succès pour "%s".', $env));
         $this->write('La constante ENVIRONNEMENT sera modifiée dans la prochaine exécution du script.');
         $this->newLine();
+
+        return EXIT_SUCCESS;
     }
 
     /**

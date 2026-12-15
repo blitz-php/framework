@@ -25,7 +25,7 @@ final class ComposerScripts
      * Cette méthode statique est appelée par Composer après chaque événement de mise à jour,
      * exp., `composer install`, `composer update`, `composer remove`.
      */
-    public static function postUpdate()
+    public static function postUpdate(): void
     {
         self::removeLaravelHelpers();
     }

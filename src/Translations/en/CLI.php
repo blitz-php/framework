@@ -30,6 +30,7 @@ return [
             'validation' => 'Validation class name',
         ],
         'commandType'         => 'Command type',
+        'confirmContinue'     => 'Are you sure you want to continue?',
         'databaseGroup'       => 'Database group',
         'fileCreate'          => 'File created: {0}',
         'fileError'           => 'Error while creating file: {0}',

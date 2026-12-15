@@ -24,7 +24,7 @@ class PublisherException extends FrameworkException
      * @param string $from Le fichier source
      * @param string $to   The destination file
      */
-    public static function collision(string $from, string $to)
+    public static function collision(string $from, string $to): static
     {
         return new static(lang('Publisher.collision', [filetype($to), $from, $to]));
     }
@@ -32,7 +32,7 @@ class PublisherException extends FrameworkException
     /**
      * Lève une fois donnée une destination qui ne figure pas dans la liste des répertoires autorisés.
      */
-    public static function destinationNotAllowed(string $destination)
+    public static function destinationNotAllowed(string $destination): static
     {
         return new static(lang('Publisher.destinationNotAllowed', [$destination]));
     }
@@ -40,7 +40,7 @@ class PublisherException extends FrameworkException
     /**
      * Lève lorsqu'un fichier ne correspond pas au modèle autorisé pour sa destination.
      */
-    public static function fileNotAllowed(string $file, string $directory, string $pattern)
+    public static function fileNotAllowed(string $file, string $directory, string $pattern): static
     {
         return new static(lang('Publisher.fileNotAllowed', [$file, $directory, $pattern]));
     }

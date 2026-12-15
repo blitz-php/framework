@@ -16,6 +16,8 @@ use BlitzPHP\Utilities\String\Text;
 
 /**
  * Classe de base pour les gestionnaires de chiffrement
+ *
+ * @credit <a href="http://www.codeigniter.com">CodeIgniter 4.4 - \CodeIgniter\Encryption\Handlers\BaseHandler</a>
  */
 abstract class BaseHandler implements EncrypterInterface
 {
@@ -46,7 +48,7 @@ abstract class BaseHandler implements EncrypterInterface
      */
     public function getKey(): string
     {
-        return $this->key;
+        return $this->key ?? '';
     }
 
     /**
@@ -62,7 +64,7 @@ abstract class BaseHandler implements EncrypterInterface
      *
      * @param string $key Nom de la propriete
      *
-     * @return array|bool|int|string|null
+     * @return array<array-key, mixed>|bool|int|string|null
      */
     public function __get($key)
     {

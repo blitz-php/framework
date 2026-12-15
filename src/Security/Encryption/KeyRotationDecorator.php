@@ -13,6 +13,7 @@ namespace BlitzPHP\Security\Encryption;
 
 use BlitzPHP\Contracts\Security\EncrypterInterface;
 use BlitzPHP\Exceptions\EncryptionException;
+use SensitiveParameter;
 
 /**
  * Décorateur de Rotation de Clés
@@ -20,6 +21,11 @@ use BlitzPHP\Exceptions\EncryptionException;
  * Enveloppe toute implémentation d'EncrypterInterface pour fournir un fallback automatique
  * vers les clés de chiffrement précédentes lors du déchiffrement. Cela permet une rotation
  * de clé transparente sans nécessiter le re-chiffrement des données existantes.
+ * 
+ * @credit <a href="https://codeigniter.com">CodeIgniter4 - CodeIgniter\Encryption\KeyRotationDecorator</a>
+ *
+ * @property-read string|null $cipher
+ * @property-read string|null $key
  */
 class KeyRotationDecorator implements EncrypterInterface
 {
@@ -34,7 +40,7 @@ class KeyRotationDecorator implements EncrypterInterface
     /**
      * {@inheritDoc}
      */
-    public function encrypt(string $data, array|string|null $params = null): string
+    public function encrypt(#[SensitiveParameter] string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
         return $this->innerHandler->encrypt($data, $params);
     }
@@ -47,7 +53,7 @@ class KeyRotationDecorator implements EncrypterInterface
      *
      * @throws EncryptionException
      */
-    public function decrypt(string $data, array|string|null $params = null): string
+    public function decrypt(string $data, #[SensitiveParameter] array|string|null $params = null): string
     {
         try {
             return $this->innerHandler->decrypt($data, $params);
@@ -74,7 +80,7 @@ class KeyRotationDecorator implements EncrypterInterface
      *
      * @param string $key Nom de la propriété
      *
-     * @return array|bool|int|string|null
+     * @return array<array-key, mixed>|bool|int|string|null
      */
     public function __get(string $key)
     {
@@ -130,7 +136,7 @@ class KeyRotationDecorator implements EncrypterInterface
      *
      * @throws EncryptionException
      */
-    private function tryWithPreviousKeys(string $data, array|string|null $params, EncryptionException $original): string
+    private function tryWithPreviousKeys(string $data, #[SensitiveParameter] array|string|null $params, EncryptionException $original): string
     {
         if ($this->previousKeys === []) {
             throw $original;
@@ -157,7 +163,7 @@ class KeyRotationDecorator implements EncrypterInterface
      *
      * @return array|string Paramètres mis à jour
      */
-    private function prepareParamsWithKey(array|string|null $params, string $key): array|string
+    private function prepareParamsWithKey(#[SensitiveParameter] array|string|null $params, #[SensitiveParameter] string $key): array|string
     {
         if (is_array($params)) {
             return array_merge($params, ['key' => $key]);

@@ -19,70 +19,56 @@ class RouterException extends FrameworkException
     /**
      * Levé lorsque le type de paramètre réel ne correspond pas
      * les types attendus.
-     *
-     * @return RouterException
      */
-    public static function invalidParameterType()
+    public static function invalidParameterType(): static
     {
         return new static(lang('Router.invalidParameter'));
     }
 
     /**
      * Levée lorsqu'une route par défaut n'est pas définie.
-     *
-     * @return RouterException
      */
-    public static function missingDefaultRoute()
+    public static function missingDefaultRoute(): static
     {
         return new static(lang('Router.missingDefaultRoute'));
     }
 
     /**
      * Lancer lorsque le contrôleur ou sa méthode est introuvable.
-     *
-     * @return RouterException
      */
-    public static function controllerNotFound(string $controller, string $method)
+    public static function controllerNotFound(string $controller, string $method): static
     {
         return new static(lang('HTTP.controllerNotFound', [$controller, $method]));
     }
 
     /**
      * Lancer lorsqu'une action (contrôleur + méthode) n'a pas etee definie dans les routes.
-     *
-     * @return RouterException
      */
-    public static function actionNotDefined(string $action)
+    public static function actionNotDefined(string $action): static
     {
         return new static(lang('Router.actionNotDefined', [$action]));
     }
 
     /**
      * Lancer lorsque la route n'est pas valide.
-     *
-     * @return RouterException
      */
-    public static function invalidRoute(string $route)
+    public static function invalidRoute(string $route): static
     {
         return new static(lang('HTTP.invalidRoute', [$route]));
     }
 
     /**
      * Throw when dynamic controller.
-     *
-     * @return RouterException
      */
-    public static function dynamicController(string $handler)
+    public static function dynamicController(string $handler): static
     {
         return new static(lang('Router.invalidDynamicController', [$handler]));
     }
 
     /**
      * Throw when controller name has `/`.
-     *
-     * @return RouterException
      */
-    public static function invalidControllerName(string $handler)
+    public static function invalidControllerName(string $handler): static
     {
         return new static(lang('Router.invalidControllerName', [$handler]));
     }

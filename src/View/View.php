@@ -70,10 +70,10 @@ class View implements Stringable
     /**
      * Constructeur
      */
-    public function __construct()
+    public function __construct(array $config = [])
     {
-        $this->config = config('view');
-        static::share($this->config['shared']);
+        $this->config = $config === [] ? config('view') : $config;
+        static::share($this->config['shared'] ?? []);
         $this->setAdapter($this->config['active_adapter'] ?? 'native');
     }
 

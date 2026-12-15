@@ -41,13 +41,6 @@ class Info extends Command
     /**
      * {@inheritDoc}
      */
-    protected array $arguments = [
-        'driver' => ['Le pilote de cache à utiliser'],
-    ];
-
-    /**
-     * {@inheritDoc}
-     */
     public function handle()
     {
         $config = config('cache');

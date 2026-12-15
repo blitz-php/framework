@@ -49,6 +49,8 @@ class EventsCollector extends BaseCollector
 
     /**
      * {@inheritDoc}
+     *
+     * @return list<array{name: string, component: string, start: float, duration: float}>
      */
     protected function formatTimelineData(): array
     {
@@ -70,6 +72,8 @@ class EventsCollector extends BaseCollector
 
     /**
      * {@inheritDoc}
+     *
+     * @return array{events: array<string, array{event: string, duration: string, count: int}>}
      */
     public function display(): array
     {

@@ -18,6 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Throwable;
 
 /**
  * BodyParser
@@ -35,7 +36,7 @@ class BodyParser extends BaseMiddleware implements MiddlewareInterface
     /**
      * Parseurs enregistrés
      *
-     * @var list<Closure>
+     * @var array<string, Closure>
      */
     protected array $parsers = [];
 
@@ -115,8 +116,8 @@ class BodyParser extends BaseMiddleware implements MiddlewareInterface
      * });
      * ```
      *
-     * @param list<string> $types  Un tableau de valeurs d'en-tête de type de contenu à faire correspondre. par exemple. application/json
-     * @param Closure      $parser La fonction de parser. Doit renvoyer un tableau de données à insérer dans la requête.
+     * @param list<string>                  $types  Un tableau de valeurs d'en-tête de type de contenu à faire correspondre. par exemple. application/json
+     * @param Closure(string): (?array)     $parser La fonction de parser. Doit renvoyer un tableau de données à insérer dans la requête.
      */
     public function addParser(array $types, Closure $parser): static
     {
@@ -131,7 +132,7 @@ class BodyParser extends BaseMiddleware implements MiddlewareInterface
     /**
      * Obtenir les parseurs actuels
      *
-     * @return list<Closure>
+     * @return array<string, Closure>
      */
     public function getParsers(): array
     {
@@ -190,6 +191,10 @@ class BodyParser extends BaseMiddleware implements MiddlewareInterface
      */
     protected function decodeXml(string $body): array
     {
-        return Formatter::type('application/xml')->parse($body);
+        try {
+            return Formatter::type('application/xml')->parse($body);
+        } catch (Throwable) {
+            return [];
+        }
     }
 }

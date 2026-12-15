@@ -20,7 +20,7 @@ return [
     */
 
     /**
-     * @var array
+     * @var list<class-string<Kint\Parser\ConstructablePluginInterface>|ConstructablePluginInterface>|null
      */
     'plugins' => [],
 
@@ -67,12 +67,12 @@ return [
     'rich_folder' => false,
 
     /**
-     * @var array
+     * @var array<string, class-string<Kint\Renderer\Rich\ValuePluginInterface>>|null
      */
     'rich_value_plugins' => [],
 
     /**
-     * @var array
+     * @var array<string, class-string<Kint\Renderer\Rich\TabPluginInterface>>|null
      */
     'rich_tab_plugins' => [],
 

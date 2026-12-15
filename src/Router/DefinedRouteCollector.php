@@ -20,6 +20,8 @@ final class DefinedRouteCollector
 {
     /**
      * Routes deja collectees (pour eviter de faire la meme chose plusieurs fois)
+     *
+     * @var list<array{method: string, route: string, name: string, handler: string}>
      */
     private array $cachedRoutes = [];
 
@@ -29,6 +31,8 @@ final class DefinedRouteCollector
 
     /**
      * Collecte les routes enregistrees
+     *
+     * @return list<array{method: string, route: string, name: string, handler: string}>
      */
     public function collect(bool $reset = true): array
     {

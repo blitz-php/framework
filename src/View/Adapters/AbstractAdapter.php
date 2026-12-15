@@ -91,7 +91,7 @@ abstract class AbstractAdapter implements RendererInterface
      */
     public function setData(array $data = [], ?string $context = null): self
     {
-        if ($context !== null && $context !== '' && $context !== '0') {
+        if ($context !== null && $context !== '') {
             $data = esc($data, $context);
         }
 
@@ -113,7 +113,7 @@ abstract class AbstractAdapter implements RendererInterface
      */
     public function addData(array $data = [], ?string $context = null): self
     {
-        if ($context !== null && $context !== '' && $context !== '0') {
+        if ($context !== null && $context !== '') {
             $data = esc($data, $context);
         }
 
@@ -127,7 +127,7 @@ abstract class AbstractAdapter implements RendererInterface
      */
     public function setVar(string $name, $value = null, ?string $context = null): self
     {
-        if ($context !== null && $context !== '' && $context !== '0') {
+        if ($context !== null && $context !== '') {
             $value = esc($value, $context);
         }
 
@@ -261,8 +261,9 @@ abstract class AbstractAdapter implements RendererInterface
         $file     = $view;
 
         if (str_contains($view, '\\')) {
-            $overrideFolder = $this->config['app_overrides_folder'] !== ''
-                ? trim($this->config['app_overrides_folder'], DS) . DS
+            $appOverridesFolder = $this->config['app_overrides_folder'] ?? 'overrides';
+            $overrideFolder     = $appOverridesFolder !== ''
+                ? trim($appOverridesFolder, DS) . DS
                 : '';
 
             $file = $overrideFolder . ltrim(str_replace('\\', DS, $view), DS);

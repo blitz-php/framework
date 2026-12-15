@@ -70,6 +70,9 @@ use stdClass;
  * des applications construites sur BlitzPHP. Un effet secondaire bonus
  * est que les IDE sont capables de déterminer quelle classe vous appelez
  * alors qu'avec les conteneurs DI, il n'y a généralement aucun moyen pour eux de le faire.
+ *
+ * @see http://blog.ircmaxell.com/2015/11/simple-easy-risk-and-change.html
+ * @see http://www.infoq.com/presentations/Simple-Made-Easy
  */
 class Services extends BaseServices
 {
@@ -247,7 +250,7 @@ class Services extends BaseServices
             return static::sharedInstance('logger');
         }
 
-        return new Logger();
+        return new Logger(static::get('config')->get('log'));
     }
 
     /**
@@ -265,7 +268,7 @@ class Services extends BaseServices
             $config = static::get('config')->get('mail');
         }
 
-        return new Mail($config, static::event());
+        return new Mail($config, static::get('event'));
     }
 
     /**
@@ -469,7 +472,7 @@ class Services extends BaseServices
             return static::sharedInstance('translator', $locale);
         }
 
-        if (null === $locale || $locale === '' || $locale === '0') {
+        if (in_array($locale, [null, '', '0'], true)) {
             $locale = is_cli() ? static::get('config')->get('app.locale') : static::get('request')->getLocale();
         }
 
@@ -495,12 +498,14 @@ class Services extends BaseServices
      * La classe View par défaut dans BlitzPHP est intentionnellement simple, mais
      * le service peut facilement être remplacé par un moteur de modèle si l'utilisateur en a besoin.
      */
-    public static function viewer(bool $shared = true): View
+    public static function viewer(array $config = [], bool $shared = true): View
     {
         if ($shared) {
-            return static::sharedInstance('viewer');
+            return static::sharedInstance('viewer', $config);
         }
 
-        return new View();
+        $config = $config !== [] ? $config : static::get('config')->get('view');
+
+        return new View($config);
     }
 }

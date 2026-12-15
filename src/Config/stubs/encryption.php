@@ -35,7 +35,7 @@ return [
      *
      * @var list<string>|string
      */
-    'previous_keys' => '',
+    'previous_keys' => env('encryption.previousKeys', ''),
 
     /**
      * --------------------------------------------------------------------------

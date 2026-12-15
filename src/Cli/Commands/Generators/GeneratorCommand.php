@@ -33,7 +33,7 @@ abstract class GeneratorCommand extends Command
      */
     public function handle()
     {
-        $this->process($this->parameters());
+        return $this->process($this->parameters());
     }
 
     /**

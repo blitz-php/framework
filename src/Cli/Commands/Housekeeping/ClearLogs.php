@@ -22,7 +22,7 @@ class ClearLogs extends Command
     protected string $name        = 'logs:clear';
     protected string $description = 'Efface tous les fichiers de log.';
     protected array $options      = [
-        '--force' => ['Forcer la suppression de tous les fichiers de logs sans avoir à demander.'],
+        '-f|--force' => ['Forcer la suppression de tous les fichiers de logs sans avoir à demander.'],
     ];
 
     /**
@@ -34,7 +34,7 @@ class ClearLogs extends Command
 
         if (! $force && ! $this->confirm('Êtes-vous sûr de vouloir supprimer les logs?')) {
             $this->fail('Suppression des logs interrompue.');
-            $this->fail('Si vous le souhaitez, utilisez l\'option "-force" pour forcer la suppression de tous les fichiers de log.');
+            $this->fail('Si vous le souhaitez, utilisez l\'option "--force" pour forcer la suppression de tous les fichiers de log.');
             $this->newLine();
 
             return EXIT_ERROR;
@@ -43,13 +43,16 @@ class ClearLogs extends Command
         helper('filesystem');
 
         if (! delete_files(STORAGE_PATH . 'logs', htdocs: true)) {
-            $this->error('Erreur lors de la suppression des fichiers de logs.')->eol();
+            $this->error(sprintf(
+                'Erreur lors de la suppression des fichiers de logs dans %s.',
+                clean_path(STORAGE_PATH . 'logs')
+            ))->eol();
 
             return EXIT_ERROR;
         }
 
         $this->success(sprintf(
-            'Fichiers de logs dans %s netoyés.',
+            'Fichiers de logs dans %s nettoyés.',
             clean_path(STORAGE_PATH . 'logs')
         ));
 

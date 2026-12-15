@@ -13,9 +13,9 @@ namespace BlitzPHP\Publisher;
 
 use BlitzPHP\Contracts\Autoloader\LocatorInterface;
 use BlitzPHP\Exceptions\PublisherException;
+use BlitzPHP\Exceptions\RuntimeException;
 use BlitzPHP\Filesystem\Files\FileCollection;
 use BlitzPHP\Http\Uri;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -388,7 +388,7 @@ class Publisher extends FileCollection
     /**
      * Remplacer le contenu
      *
-     * @param array $replaces [search => replace]
+     * @param array<string, string> $replaces [search => replace]
      */
     public function replace(string $file, array $replaces): bool
     {
@@ -450,7 +450,7 @@ class Publisher extends FileCollection
     /**
      * Vérifiez qu'il s'agit d'un fichier autorisé pour sa destination
      */
-    private function verifyAllowed(string $from, string $to)
+    private function verifyAllowed(string $from, string $to): void
     {
         // Vérifiez qu'il s'agit d'un fichier autorisé pour sa destination
         foreach ($this->restrictions as $directory => $pattern) {

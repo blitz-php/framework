@@ -77,7 +77,7 @@ final class AutoRouteCollector
                     $route,
                     '',
                     $item['handler'],
-                    '',
+                    $item['middlewares'],
                 ];
             }
         }
@@ -85,7 +85,14 @@ final class AutoRouteCollector
         return $tbody;
     }
 
-    private function addMiddlewares(array $routes)
+    /**
+     * Ajout des middlewares
+     *
+     * @param list<array{method: string, route: string, route_params: string, handler: string, params: array<string, bool>, middlewares?: string}> $routes
+     *
+     * @return list<array{method: string, route: string, route_params: string, handler: string, params: array<string, bool>, middlewares: string}>
+     */
+    private function addMiddlewares(array $routes): array
     {
         $middlewareCollector = new MiddlewareCollector(true);
 
@@ -93,7 +100,7 @@ final class AutoRouteCollector
             $routePath = $route['route'];
 
             // Pour le routing de module
-            if ($this->prefix !== '' && $route === '/') {
+            if ($this->prefix !== '' && $routePath === '/') {
                 $routePath = $this->prefix;
             } elseif ($this->prefix !== '') {
                 $routePath = $this->prefix . '/' . $routePath;
@@ -116,6 +123,9 @@ final class AutoRouteCollector
         return $routes;
     }
 
+    /**
+     * @param array{method: string, route: string, route_params: string, handler: string, params: array<string, bool>, middlewares?: string} $route
+     */
     private function generateSampleUri(array $route, bool $longest = true): string
     {
         $sampleUri = '';

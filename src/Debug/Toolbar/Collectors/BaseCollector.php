@@ -230,6 +230,22 @@ abstract class BaseCollector
 
     /**
      * Renvoie les paramètres sous forme de tableau.
+     *
+     * @return array{
+     *   title: string,
+     *   titleSafe: string,
+     *   key: string,
+     *   view: string,
+     *   titleDetails: string,
+     *   display: array<string, mixed>|string,
+     *   badgeValue: int|null,
+     *   isEmpty: bool,
+     *   hasTabContent: bool,
+     *   hasLabel: bool,
+     *   icon: string,
+     *   hasTimelineData: bool,
+     *   timelineData: list<array<string, mixed>>,
+     * }
      */
     public function getAsArray(): array
     {

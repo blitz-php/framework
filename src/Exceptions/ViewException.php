@@ -13,37 +13,37 @@ namespace BlitzPHP\Exceptions;
 
 class ViewException extends FrameworkException
 {
-    public static function invalidComponentMethod(string $class, string $method)
+    public static function invalidComponentMethod(string $class, string $method): static
     {
         return new static(lang('View.invalidComponentMethod', ['class' => $class, 'method' => $method]));
     }
 
-    public static function missingComponentParameters(string $class, string $method)
+    public static function missingComponentParameters(string $class, string $method): static
     {
         return new static(lang('View.missingComponentParameters', ['class' => $class, 'method' => $method]));
     }
 
-    public static function invalidComponentParameter(string $key)
+    public static function invalidComponentParameter(string $key): static
     {
         return new static(lang('View.invalidComponentParameter', [$key]));
     }
 
-    public static function noComponentClass()
+    public static function noComponentClass(): static
     {
         return new static(lang('View.noComponentClass'));
     }
 
-    public static function invalidComponentClass(?string $class = null)
+    public static function invalidComponentClass(?string $class = null): static
     {
         return new static(lang('View.invalidComponentClass', [$class]));
     }
 
-    public static function tagSyntaxError(string $output)
+    public static function tagSyntaxError(string $output): static
     {
         return new static(lang('View.tagSyntaxError', [$output]));
     }
 
-    public static function invalidDecorator(string $className)
+    public static function invalidDecorator(string $className): static
     {
         return new static(lang('View.invalidDecoratorClass', [$className]));
     }

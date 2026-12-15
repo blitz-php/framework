@@ -35,6 +35,8 @@ class TimersCollector extends BaseCollector
 
     /**
      * {@inheritDoc}
+     *
+     * @return list<array{name: string, component: string, start: float, duration: float}>
      */
     protected function formatTimelineData(): array
     {

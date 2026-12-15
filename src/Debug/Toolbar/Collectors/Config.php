@@ -20,6 +20,20 @@ class Config
 {
     /**
      * Renvoie les valeurs de configuration de la barre d'outils sous forme de tableau.
+     *
+     * @return array{
+     *   blitzVersion: string,
+     *   serverVersion: string,
+     *   phpVersion: string,
+     *   os: string,
+     *   phpSAPI: string,
+     *   appName: string,
+     *   environment: string,
+     *   baseURL: string,
+     *   documentRoot: string,
+     *   timezone: string,
+     *   locale: string,
+     * }
      */
     public static function display(): array
     {

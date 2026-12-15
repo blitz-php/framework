@@ -94,7 +94,7 @@ final class AutoRouter implements AutoRouterInterface
      *       'blog' => 'Acme\Blog\Controllers',
      *   ]
      *
-     * @var array [ uri_segment => namespace ]
+     * @var array<string, string> [ uri_segment => namespace ]
      */
     private array $moduleRoutes;
 
@@ -129,10 +129,13 @@ final class AutoRouter implements AutoRouterInterface
         $this->controller = $this->defaultController;
     }
 
+    /**
+     * @return list<string>
+     */
     private function createSegments(string $uri): array
     {
         $segments = explode('/', $uri);
-        $segments = array_filter($segments, static fn ($segment) => $segment !== '');
+        $segments = array_filter($segments, static fn ($segment): bool => $segment !== '');
 
         // réindexer numériquement le tableau, en supprimant les lacunes
         return array_values($segments);

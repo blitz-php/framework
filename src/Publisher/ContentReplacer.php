@@ -11,7 +11,7 @@
 
 namespace BlitzPHP\Publisher;
 
-use RuntimeException;
+use BlitzPHP\Exceptions\RuntimeException;
 
 /**
  * Remplacer le contenu du texte
@@ -23,7 +23,7 @@ class ContentReplacer
     /**
      * Remplacer le contenu
      *
-     * @param array $replaces [search => replace]
+     * @param array<string, string> $replaces [search => replace]
      */
     public function replace(string $content, array $replaces): string
     {

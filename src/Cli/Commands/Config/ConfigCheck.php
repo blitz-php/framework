@@ -121,7 +121,7 @@ class ConfigCheck extends Command
             is_bool($value)                           => [$value ? 'Enabled' : 'Disabled', ['fg' => $value ? Color::GREEN : Color::YELLOW]],
             null === $value                           => 'NULL',
             $value === ''                             => ['Empty value', ['fg' => Color::RED]],
-            is_numeric($value)                        => $value,
+            is_numeric($value)                        => (string) $value,
             is_array($value) && array_is_list($value) => [implode(', ', $value), ['fg' => Color::PURPLE]],
             is_array($value)                          => '[]',
             is_object($value)                         => $value::class,

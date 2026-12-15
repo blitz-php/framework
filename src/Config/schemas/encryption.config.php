@@ -13,11 +13,11 @@ use Nette\Schema\Expect;
 
 return Expect::structure([
     'key'              => Expect::string(env('encryption.key', '')),
-    'previous_keys'    => Expect::anyOf(Expect::string(), Expect::listOf('string'))->default(''),
+    'previous_keys'    => Expect::anyOf(Expect::string(), Expect::listOf('string'))->default(env('encryption.previousKeys', '')),
     'driver'           => Expect::anyOf('OpenSSL', 'Sodium')->default(env('encryption.driver', 'OpenSSL')),
     'block_size'       => Expect::int((int) env('encryption.blockSize', 16)),
     'digest'           => Expect::string(env('encryption.digest', 'SHA512')),
-    'rawData'          => Expect::bool(true),
+    'raw_data'         => Expect::bool(true),
     'encrypt_key_info' => Expect::string(''),
     'auth_key_info'    => Expect::string(''),
     'cipher'           => Expect::string('AES-256-CTR'),

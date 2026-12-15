@@ -130,7 +130,7 @@ class Toolbar
             $data['vars']['varData'][esc($heading)] = $varData;
         }
 
-        if ($_SESSION !== []) {
+        if (isset($_SESSION) && $_SESSION !== []) {
             foreach ($_SESSION as $key => $value) {
                 // Remplacez les données binaires par une chaîne pour éviter l'échec de json_encode.
                 if (is_string($value) && preg_match('~[^\x20-\x7E\t\r\n]~', $value)) {
@@ -145,8 +145,10 @@ class Toolbar
             $data['vars']['get'][esc($name)] = is_array($value) ? '<pre>' . esc(print_r($value, true)) . '</pre>' : esc($value);
         }
 
-        foreach ($request->getParsedBody() as $name => $value) {
-            $data['vars']['post'][esc($name)] = is_array($value) ? '<pre>' . esc(print_r($value, true)) . '</pre>' : esc($value);
+        if (is_array($parsedBody = $request->getParsedBody())) {
+            foreach ($parsedBody as $name => $value) {
+                $data['vars']['post'][esc($name)] = is_array($value) ? '<pre>' . esc(print_r($value, true)) . '</pre>' : esc($value);
+            }
         }
 
         foreach ($request->getHeaders() as $header => $value) {
@@ -203,8 +205,8 @@ class Toolbar
         $output = '';
 
         foreach ($rows as $row) {
-            $hasChildren = isset($row['children']) && ! empty($row['children']);
-            $isQuery     = isset($row['query']) && ! empty($row['query']);
+            $hasChildren = ($row['children'] ?? []) !== [];
+            $isQuery     = ($row['query'] ?? '') !== '';
 
             // Ouvrir la chronologie du contrôleur par défaut
             $open = $row['name'] === 'Controller';
@@ -410,7 +412,7 @@ class Toolbar
         );
 
         // Mise à jour vers microtime() pour que nous puissions obtenir l'historique
-        $time = sprintf('%.6f', Date::now()->format('U.u'));
+        $time = sprintf('%.6F', Date::now()->format('U.u'));
 
         if (! is_dir($this->debugPath)) {
             mkdir($this->debugPath, 0o777);
@@ -488,17 +490,21 @@ class Toolbar
         // Sinon, s'il inclut ?debugbar_time, alors
         // nous devrions retourner la barre de débogage entière.
         if (null !== $debugbarTime = $request->getQuery('debugbar_time')) {
-            // Négociation du type de contenu pour formater la sortie
-            $format   = $request->negotiate('media', ['text/html', 'application/json', 'application/xml']);
-            $response = $response->withType($format);
-            $format   = explode('/', $format)[1];
+            $debugbarTime = (string) $debugbarTime;
 
-            $filename = 'debugbar_' . $debugbarTime;
-            $filename = $this->debugPath . DS . $filename . '.json';
+            if (preg_match('/^\d+(?:\.\d+)?$/', $debugbarTime) === 1) {
+                // Négociation du type de contenu pour formater la sortie
+                $format   = $request->negotiate('media', ['text/html', 'application/json', 'application/xml']);
+                $response = $response->withType($format);
+                $format   = explode('/', $format)[1];
 
-            if (is_file($filename)) {
-                // Affiche la barre d'outils si elle existe
-                return $response->withStringBody($this->format($debugbarTime, file_get_contents($filename), $format));
+                $filename = 'debugbar_' . $debugbarTime;
+                $filename = $this->debugPath . DS . $filename . '.json';
+
+                if (is_file($filename)) {
+                    // Affiche la barre d'outils si elle existe
+                    return $response->withStringBody($this->format($debugbarTime, file_get_contents($filename), $format));
+                }
             }
         }
 
@@ -585,7 +591,9 @@ class Toolbar
      */
     private function shouldDisableToolbar(Request $request): bool
     {
-        foreach ($this->config->disable_on_headers as $headerName => $expectedValue) {
+        $headers = $this->config->disable_on_headers ?? ['X-Requested-With' => 'xmlhttprequest'];
+
+        foreach ($headers as $headerName => $expectedValue) {
             if (! $request->hasHeader($headerName)) {
                 continue; // header not present, skip
             }
@@ -603,6 +611,18 @@ class Toolbar
         }
 
         return false;
+    }
+
+    /**
+     * Réinitialise l'état de la barre d'outils et de ses collecteurs (mode worker).
+     */
+    public function reset(): void
+    {
+        foreach ($this->collectors as $collector) {
+            if (method_exists($collector, 'reset')) {
+                $collector->reset();
+            }
+        }
     }
 
     /**

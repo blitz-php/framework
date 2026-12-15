@@ -1,6 +1,6 @@
 <?php
 
-use BlitzPHP\View\ViewDecoratorInterface;
+use BlitzPHP\Contracts\View\ViewDecoratorInterface;
 
 /*
 | -------------------------------------------------- -----------------
@@ -53,9 +53,9 @@ return [
     /**
      * Les decorateurs de vues sont des méthodes de classe qui seront exécutées en séquence pour avoir la possibilité de modifier la sortie générée juste avant la mise en cache des résultats.
      *
-     * Toutes les classes doivent implémenter BlitzPHP\View\ViewDecoratorInterface
+     * Toutes les classes doivent implémenter BlitzPHP\Contracts\View\ViewDecoratorInterface
      *
-     * @var list<classe-string<ViewDecoratorInterface>>
+     * @var list<class-string<ViewDecoratorInterface>>
      */
     'decorators' => [],
 

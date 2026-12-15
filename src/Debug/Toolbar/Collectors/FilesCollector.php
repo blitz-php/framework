@@ -43,6 +43,17 @@ class FilesCollector extends BaseCollector
 
     /**
      * {@inheritDoc}
+     *
+     * @return array{
+     *  coreFiles: list<array{path: string, name: string}>,
+     *  userFiles: list<array{path: string, name: string}>,
+     *  blitzFiles: list<array{path: string, name: string}>,
+     *  vendorFiles: list<array{path: string, name: string}>,
+     *  countCoreFiles: int,
+     *  countUserFiles: int,
+     *  countBlitzFiles: int,
+     *  countVendorFiles: int,
+     * }
      */
     public function display(): array
     {

@@ -73,6 +73,14 @@ class LogsCollector extends BaseCollector
     }
 
     /**
+     * Réinitialise les données collectées.
+     */
+    public function reset(): void
+    {
+        $this->data = [];
+    }
+
+    /**
      * S'assure que les données ont été collectées.
      *
      * @return list<array{level: string, msg: string}>
@@ -83,6 +91,12 @@ class LogsCollector extends BaseCollector
             return $this->data;
         }
 
-        return $this->data = service('logger')->logCache ?? [];
+        $logger = service('logger');
+
+        if (! property_exists($logger, 'logCache')) {
+            return $this->data;
+        }
+
+        return $this->data = $logger->logCache ?? [];
     }
 }

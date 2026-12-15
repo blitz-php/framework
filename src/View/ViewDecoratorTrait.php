@@ -21,7 +21,7 @@ trait ViewDecoratorTrait
      */
     protected function decorate(string $output): string
     {
-        foreach (config('view.decorators') as $decorator) {
+        foreach (($this->config['decorators'] ?? config('view.decorators', [])) as $decorator) {
             if (! is_subclass_of($decorator, ViewDecoratorInterface::class, true)) {
                 throw ViewException::invalidDecorator($decorator);
             }

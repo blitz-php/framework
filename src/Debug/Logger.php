@@ -67,9 +67,10 @@ class Logger implements LoggerInterface
      */
     private readonly MonologLogger $monolog;
 
-    public function __construct(bool $debug = BLITZ_DEBUG)
+    public function __construct(array $config = [], bool $debug = BLITZ_DEBUG)
     {
-        $this->config = (object) config('log');
+        $config       = $config === [] ? config('log') : $config;
+        $this->config = (object) $config;
 
         $this->monolog = new MonologLogger(strtolower(str_replace(' ', '-', $this->config->name ?? 'application')));
 
