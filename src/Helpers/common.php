@@ -16,6 +16,7 @@ use BlitzPHP\Container\Container;
 use BlitzPHP\Container\Services;
 use BlitzPHP\Context\Context;
 use BlitzPHP\Contracts\Http\StatusCode;
+use BlitzPHP\Contracts\Lock\LockInterface;
 use BlitzPHP\Contracts\Session\CookieInterface;
 use BlitzPHP\Contracts\Session\CookieManagerInterface;
 use BlitzPHP\Controllers\BaseController;
@@ -28,6 +29,7 @@ use BlitzPHP\Http\Request;
 use BlitzPHP\Http\Response;
 use BlitzPHP\Http\ServerRequest;
 use BlitzPHP\Loader\Load;
+use BlitzPHP\Lock\LockManager;
 use BlitzPHP\Session\Store;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\Invade\Invader;
@@ -323,6 +325,32 @@ if (! function_exists('cache')) {
         }
 
         return $cache->set($key, $value);
+    }
+}
+
+if (! function_exists('lock')) {
+    /**
+     * Accède au gestionnaire de verrous atomiques ou crée directement un verrou nommé.
+     *
+     * - Sans argument : retourne l'instance partagée de {@see LockManager}.
+     * - Avec un nom : retourne une instance {@see LockInterface} prête à être acquise.
+     *
+     * Exemples :
+     *    lock('paiement:123', 10)->get(fn () => ...);
+     *    lock()->withoutOverlapping('cron:sync', fn () => ...);
+     *
+     * @return ($name is null ? LockManager : LockInterface)
+     */
+    function lock(?string $name = null, int $seconds = 0, ?string $owner = null): LockInterface|LockManager
+    {
+        /** @var LockManager $manager */
+        $manager = service('lock');
+
+        if ($name === null) {
+            return $manager;
+        }
+
+        return $manager->lock($name, $seconds, $owner);
     }
 }
 

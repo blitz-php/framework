@@ -41,6 +41,7 @@ use BlitzPHP\Http\ServerRequest;
 use BlitzPHP\Http\ServerRequestFactory;
 use BlitzPHP\Http\Uri;
 use BlitzPHP\Http\UrlGenerator;
+use BlitzPHP\Lock\LockManager;
 use BlitzPHP\Mail\Mail;
 use BlitzPHP\RateLimiter\Throttler;
 use BlitzPHP\Router\RouteCollection;
@@ -249,6 +250,22 @@ class Services extends BaseServices
         $hasher->initialize($config);
 
         return $hasher;
+    }
+
+    /**
+     * Gestionnaire des verrous atomiques et de la limitation de concurrence.
+     */
+    public static function lock(?array $config = null, bool $shared = true): LockManager
+    {
+        if ($shared) {
+            return static::sharedInstance('lock', $config);
+        }
+
+        if ($config === null || $config === []) {
+            $config = static::get('config')->get('lock');
+        }
+
+        return new LockManager($config);
     }
 
     /**
