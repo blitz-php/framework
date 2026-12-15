@@ -76,6 +76,19 @@ interface RepositoryInterface extends CacheInterface
     public function rememberForever(UnitEnum|string $key, Closure $callback): mixed;
 
     /**
+     * Récupère un élément du cache selon le modèle « Stale-While-Revalidate ».
+     *
+     * @template TCacheValue
+     *
+     * @param array{0: DateTimeInterface|DateInterval|int, 1: DateTimeInterface|DateInterval|int} $ttl
+     * @param callable(): TCacheValue                                                            $callback
+     * @param array{seconds?: int, owner?: string}|null                                          $lock
+     *
+     * @return TCacheValue
+     */
+    public function flexible(UnitEnum|string $key, array $ttl, callable $callback, ?array $lock = null, bool $alwaysDefer = false): mixed;
+
+    /**
      * Définit la date d'expiration d'un élément mis en cache.
      */
     public function touch(UnitEnum|string $key, DateTimeInterface|DateInterval|int $ttl): bool;
