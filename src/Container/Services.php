@@ -29,6 +29,7 @@ use BlitzPHP\Contracts\Session\SessionInterface;
 use BlitzPHP\Debug\Logger;
 use BlitzPHP\Debug\Timer;
 use BlitzPHP\Debug\Toolbar;
+use BlitzPHP\Defer\DeferredCallbackCollection;
 use BlitzPHP\Event\EventManager;
 use BlitzPHP\Filesystem\Filesystem;
 use BlitzPHP\Filesystem\FilesystemManager;
@@ -168,6 +169,18 @@ class Services extends BaseServices
             $config->httponly ?: true,
             $config->samesite ?: 'Lax',
         );
+    }
+
+    /**
+     * Gestionnaire des fonctions différées après l'envoi de la réponse.
+     */
+    public static function defer(bool $shared = true): DeferredCallbackCollection
+    {
+        if ($shared) {
+            return static::sharedInstance('defer');
+        }
+
+        return new DeferredCallbackCollection();
     }
 
     /**

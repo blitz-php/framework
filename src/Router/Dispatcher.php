@@ -32,6 +32,7 @@ use BlitzPHP\Http\MiddlewareRunner;
 use BlitzPHP\Http\Request;
 use BlitzPHP\Http\Response;
 use BlitzPHP\Http\Uri;
+use BlitzPHP\Initializer\Boot;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\String\Text;
 use BlitzPHP\Validation\DataValidation;
@@ -257,6 +258,16 @@ class Dispatcher
         } catch (Throwable $e) {
             $this->outputBufferingEnd();
 
+            if (Services::has('defer')) {
+                $status = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int) $e->getCode() : 500;
+
+                if (Boot::isWorkerMode()) {
+                    Services::defer()->setLastStatusCode($status);
+                } else {
+                    Services::defer()->invokeForStatus($status);
+                }
+            }
+
             throw $e;
         }
 
@@ -264,6 +275,10 @@ class Dispatcher
         $this->event->emit('post_system');
 
         if ($returnResponse) {
+            if (Services::has('defer')) {
+                Services::defer()->invokeForStatus($this->response->getStatusCode());
+            }
+
             return $this->response;
         }
 
@@ -624,6 +639,16 @@ class Dispatcher
         }
 
         service('emitter')->emit($this->response);
+
+        if (Services::has('defer')) {
+            $status = $this->response->getStatusCode();
+
+            if (Boot::isWorkerMode()) {
+                Services::defer()->setLastStatusCode($status);
+            } else {
+                Services::defer()->invokeForStatus($status);
+            }
+        }
     }
 
     protected function emitResponse()

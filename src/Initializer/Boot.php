@@ -226,8 +226,17 @@ class Boot
 
         $console = new Console(service('container'));
         $exit    = $console->run();
+        $code    = is_int($exit) ? $exit : EXIT_SUCCESS;
 
-        return is_int($exit) ? $exit : EXIT_SUCCESS;
+        if (Services::has('defer')) {
+            if ($code === EXIT_SUCCESS) {
+                Services::defer()->invoke();
+            } else {
+                Services::defer()->invokeWhen(static fn ($cb): bool => $cb->always);
+            }
+        }
+
+        return $code;
     }
 
     /**

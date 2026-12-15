@@ -22,6 +22,8 @@ use BlitzPHP\Contracts\Session\CookieManagerInterface;
 use BlitzPHP\Controllers\BaseController;
 use BlitzPHP\Debug\Logger;
 use BlitzPHP\Debug\Timer;
+use BlitzPHP\Defer\DeferredCallback;
+use BlitzPHP\Defer\DeferredCallbackCollection;
 use BlitzPHP\Exceptions\PageNotFoundException;
 use BlitzPHP\Exceptions\RedirectException;
 use BlitzPHP\Http\Redirection;
@@ -1405,5 +1407,24 @@ if (! function_exists('invade')) {
     function invade(object|string $objectOrClass)
     {
         return Helpers::invade($objectOrClass);
+    }
+}
+
+if (! function_exists('defer')) {
+    /**
+     * Diffère l'exécution d'une fonction de rappel après l'envoi de la réponse HTTP.
+     *
+     * Sans argument, retourne la collection permettant de gérer les callbacks (ex: `forget()`, `withoutDefer()`).
+     */
+    function defer(?callable $callback = null, ?string $name = null, bool $always = false): DeferredCallback|DeferredCallbackCollection
+    {
+        /** @var DeferredCallbackCollection $collection */
+        $collection = service('defer');
+
+        if ($callback === null) {
+            return $collection;
+        }
+
+        return $collection->add($callback, $name, $always);
     }
 }

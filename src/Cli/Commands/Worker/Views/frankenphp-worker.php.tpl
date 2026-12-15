@@ -100,6 +100,11 @@ $handler = static function () use ($app, $workerConfig): void {
     try {
         $app->run();
     } catch (Throwable $e) {
+        if (Services::has('defer')) {
+            $status = ($e->getCode() >= 400 && $e->getCode() < 600) ? (int) $e->getCode() : 500;
+            Services::defer()->setLastStatusCode($status);
+        }
+
         Services::singleton(ExceptionManager::class)->handleException($e);
     }
 
@@ -115,6 +120,11 @@ $handler = static function () use ($app, $workerConfig): void {
  */
 
 while (frankenphp_handle_request($handler)) {
+    // Exécute les callbacks différés (defer()) maintenant que la réponse a été envoyée au client.
+    if (Services::has('defer')) {
+        Services::defer()->invokeForLastStatus();
+    }
+
     // Ferme la session si elle a été ouverte durant la requête.
     if (Services::has('session')) {
         Services::session()->close();
