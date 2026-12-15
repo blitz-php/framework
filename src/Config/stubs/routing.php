@@ -112,4 +112,17 @@ return [
      * @var array [ uri_segment => namespace ]
      */
     'module_routes' => [],
+
+    /**
+     * Route de vérification de santé (Health Check).
+     *
+     * Lorsqu'elle contient un chemin non vide (ex. '/up'), BlitzPHP enregistre
+     * automatiquement une route GET/HEAD dédiée aux sondes de disponibilité
+     * (load balancer, Docker, Kubernetes). Définissez à `null` ou `false` pour
+     * désactiver cette route. Toute route définie manuellement au même chemin
+     * dans `app/Config/routes.php` reste prioritaire.
+     *
+     * @var bool|string|null
+     */
+    'health_route' => '/up',
 ];

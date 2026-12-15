@@ -13,6 +13,7 @@ namespace BlitzPHP\Router;
 
 use BlitzPHP\Contracts\Autoloader\LocatorInterface;
 use BlitzPHP\Contracts\Router\RouteCollectionInterface;
+use BlitzPHP\Controllers\HealthCheckController;
 use BlitzPHP\Enums\Method;
 use BlitzPHP\Exceptions\RouterException;
 use BlitzPHP\Utilities\String\Text;
@@ -258,6 +259,11 @@ class RouteCollection implements RouteCollectionInterface
     protected bool $useSupportedLocalesOnly = false;
 
     /**
+     * URI de la route de vérification de santé enregistrée automatiquement.
+     */
+    protected string|false|null $healthRoute = '/up';
+
+    /**
      * Le nom d'hôte actuel de $_SERVER['HTTP_HOST']
      */
     private ?string $httpHost = null;
@@ -281,6 +287,9 @@ class RouteCollection implements RouteCollectionInterface
         $this->routeFiles              = ($routing->route_files ?? null) ?: $this->routeFiles;
         $this->prioritize              = $routing->prioritize ?? $this->prioritize;
         $this->useSupportedLocalesOnly = $routing->use_supported_locales_only ?? $this->useSupportedLocalesOnly;
+        if (property_exists($routing, 'health_route')) {
+            $this->healthRoute = $routing->health_route;
+        }
 
         // Normaliser la chaîne de path dans le tableau routeFiles.
         foreach ($this->routeFiles as $routeKey => $routesFile) {
@@ -323,8 +332,62 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         $this->discoverRoutes();
+        $this->registerHealthRoute();
 
         return $this;
+    }
+
+    /**
+     * Définit la route de vérification de santé enregistrée par le routeur.
+     */
+    public function setHealthRoute(string|false|null $route): self
+    {
+        $this->healthRoute = $route;
+
+        return $this;
+    }
+
+    /**
+     * Retourne la route de vérification de santé configurée.
+     */
+    public function getHealthRoute(): string|false|null
+    {
+        return $this->healthRoute;
+    }
+
+    /**
+     * Enregistre automatiquement la route Health Check si elle est activée et non surchargée.
+     */
+    protected function registerHealthRoute(): void
+    {
+        if (! is_string($this->healthRoute) || trim($this->healthRoute) === '') {
+            return;
+        }
+
+        $path = trim($this->healthRoute);
+        $path = $path === '/' ? '/' : trim($path, '/');
+
+        if ($path === '' || $this->hasRouteForPath(Method::GET, $path) || $this->hasRouteForPath('*', $path)) {
+            return;
+        }
+
+        $this->match([Method::GET, Method::HEAD], $path, [HealthCheckController::class, 'index'], ['as' => 'blitz.health']);
+    }
+
+    /**
+     * Vérifie si un chemin exact est déjà défini dans les routes d'un verbe donné.
+     */
+    protected function hasRouteForPath(string $verb, string $path): bool
+    {
+        foreach ($this->routes[$verb] ?? [] as $routeKey => $route) {
+            $from = $route['from'] ?? $routeKey;
+
+            if ($from === $path || $routeKey === $path) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

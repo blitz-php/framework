@@ -14,13 +14,14 @@ namespace BlitzPHP\Cli\Commands\Config;
 use Ahc\Cli\Output\Color;
 use BlitzPHP\Cli\Console\Command;
 use BlitzPHP\Debug\Toolbar\Collectors\Config;
-use BlitzPHP\Facades\Container;
+use BlitzPHP\Initializer\Boot;
 use BlitzPHP\Utilities\Iterable\Collection;
 use BlitzPHP\Utilities\String\Text;
 use Closure;
+use Throwable;
 
 /**
- * Affiche les informations de base sur de l'application
+ * Affiche les informations de base sur l'application.
  */
 class About extends Command
 {
@@ -39,12 +40,12 @@ class About extends Command
     /**
      * @var string Description
      */
-    protected string $description = 'Affiche les informations de base sur de l\'application.';
+    protected string $description = 'Affiche les informations de base sur l\'application.';
 
     /**
      * Options de la commande
      *
-     * @var array<string, string>
+     * @var array<string, mixed>
      */
     protected array $options = [
         '--only' => ['La section à afficher.'],
@@ -52,7 +53,7 @@ class About extends Command
     ];
 
     /**
-     * Donnees a afficher.
+     * Données à afficher.
      */
     protected static array $data = [];
 
@@ -62,7 +63,7 @@ class About extends Command
     protected static array $customDataResolvers = [];
 
     /**
-     * Elements deja afficher
+     * Éléments déjà affichés.
      */
     protected static array $displayed = [];
 
@@ -73,28 +74,32 @@ class About extends Command
     {
         $this->gatherApplicationInformation();
 
-        $this->alert()->info('Information générales sur votre application');
+        if (! (bool) $this->option('json')) {
+            $this->alert()->info('Informations générales sur votre application');
+        }
+
+        $container = service('container');
 
         collect(static::$data)
             ->map(
                 static fn ($items): Collection => collect($items)
-                    ->map(static function ($value) {
+                    ->map(static function ($value) use ($container) {
                         if (is_array($value)) {
                             return [$value];
                         }
 
                         if (is_string($value)) {
-                            $value = Container::make($value);
+                            $value = $container->make($value);
                         }
 
-                        return collect(Container::call($value))
+                        return collect($container->call($value))
                             ->map(static fn ($value, $key): array => [$key, $value])
                             ->values()
                             ->all();
                     })->flatten(1),
             )
             ->sortBy(static function ($data, $key): int {
-                $index = array_search($key, ['Environnement', 'Cache', 'Gestionnaires'], true);
+                $index = array_search($key, ['Environnement', 'Cache', 'Gestionnaires', 'Mode Worker'], true);
 
                 return $index === false ? 99 : $index;
             })
@@ -138,12 +143,14 @@ class About extends Command
     protected function displayJson(Collection $data): void
     {
         $output = $data->flatMap(fn ($data, $section): array => [
-            (string) Text::of($section)->snake() => $data->mapWithKeys(fn ($item, $key): array => [
+            $this->toSearchKeyword($section) => $data->mapWithKeys(fn ($item, $key): array => [
                 $this->toSearchKeyword($item[0]) => value($item[1], true),
             ]),
         ]);
 
-        $this->eol()->json($output);
+        $this->writer->raw(
+            json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL
+        );
     }
 
     /**
@@ -151,45 +158,80 @@ class About extends Command
      */
     protected function gatherApplicationInformation(): void
     {
-        self::$data = [];
+        self::$data      = [];
+        self::$displayed = [];
 
-        $formatEnabledStatus = fn ($value): string => $value ? $this->color->warn('ACTIVE') : $this->color->warn('DESACTIVE');
+        $formatEnabledStatus = fn ($value): string => $value ? $this->color->ok('ACTIVE') : $this->color->warn('DESACTIVE');
+        $formatDebugStatus   = fn ($value): string => $value ? $this->color->warn('ACTIVE') : $this->color->ok('DESACTIVE');
         $formatCachedStatus  = fn ($value): string => $value ? $this->color->ok('MISE EN CACHE') : $this->color->warn('NON MISE EN CACHE');
 
-        $config = (object) Config::display();
+        $config      = (object) Config::display();
+        $healthRoute = config('routing.health_route', '/up');
 
         static::addToSection('Environnement', static fn (): array => [
             'Nom de l\'application' => $config->appName,
             'Version de BlitzPHP'   => $config->blitzVersion,
             'Version de PHP'        => PHP_VERSION,
-            // 'Composer Version' => $this->composer->getVersion() ?? '<fg=yellow;options=bold>-</>',
-            'Environnement' => $config->environment,
-            'Mode debug'    => static::format(config('app.debug'), console: $formatEnabledStatus),
-            'URL'           => Text::of($config->baseURL)->replace(['http://', 'https://'], ''),
-            // 'Maintenance Mode' => static::format($this->laravel->isDownForMaintenance(), console: $formatEnabledStatus),
+            'Environnement'         => $config->environment,
+            'Mode debug'            => static::format((bool) config('app.debug'), console: $formatDebugStatus),
+            'URL'                   => (string) Text::of($config->baseURL)->replace(['http://', 'https://'], ''),
+            'Fuseau horaire'        => $config->timezone,
+            'Locale'                => $config->locale,
+            'Route Health Check'    => static::format(
+                is_string($healthRoute) && $healthRoute !== '' ? $healthRoute : false,
+                console: static fn ($val): string => is_string($val) ? $val : $formatEnabledStatus(false),
+            ),
         ]);
 
         static::addToSection('Cache', fn (): array => [
-            // 'Config' => static::format($this->laravel->configurationIsCached(), console: $formatCachedStatus),
-            // 'Events' => static::format($this->laravel->eventsAreCached(), console: $formatCachedStatus),
-            // 'Routes' => static::format($this->laravel->routesAreCached(), console: $formatCachedStatus),
-            'Vues' => static::format($this->hasPhpFiles(storage_path('framework/cache/views')), console: $formatCachedStatus),
+            'Config'       => static::format((bool) config('optimize.config_cache_enabled', false), console: $formatCachedStatus),
+            'Localisateur' => static::format((bool) config('optimize.locator_cache_enabled', false), console: $formatCachedStatus),
+            'Vues'         => static::format($this->hasPhpFiles(storage_path('framework/cache/views')), console: $formatCachedStatus),
+            'OPcache'      => static::format($this->isOpcacheEnabled(), console: $formatEnabledStatus),
         ]);
 
-        static::addToSection('Gestionnaires', static fn (): array => array_filter([
-            'Cache' => config('cache.handler'),
-            'Logs'  => static function ($json): string {
-                $handlers = [];
-
-                foreach (config('log.handlers') as $k => $v) {
-                    $handlers[] = $k;
+        static::addToSection('Gestionnaires', function (): array {
+            $cacheHandler = (string) config('cache.handler', '');
+            if ($cacheHandler === 'failover') {
+                $failoverHandlers = config('cache.failover.handlers', []);
+                if (is_array($failoverHandlers) && $failoverHandlers !== []) {
+                    $cacheHandler .= ' (' . implode(', ', $failoverHandlers) . ')';
                 }
+            }
 
-                return implode(', ', $handlers);
-            },
-            'Mail'    => config('mail.handler'),
-            'Session' => config('session.handler'),
-        ]));
+            $logHandlers = [];
+            foreach ((array) config('log.handlers', []) as $k => $v) {
+                $logHandlers[] = $k;
+            }
+
+            return array_filter([
+                'Cache'           => $cacheHandler,
+                'Verrous (Lock)'  => config('lock.handler'),
+                'Logs'            => implode(', ', $logHandlers),
+                'Mail'            => config('mail.handler'),
+                'Session'         => config('session.handler'),
+                'Base de données' => $this->resolveDatabaseSummary(),
+            ], static fn ($value): bool => $value !== null && $value !== '');
+        });
+
+        static::addToSection('Mode Worker', function () use ($formatEnabledStatus): array {
+            $workerStatus = $this->resolveWorkerStatus();
+            $persistent   = (array) config('worker.persistent_services', []);
+            $forceGc      = (bool) config('worker.force_garbage_collection', true);
+
+            return [
+                'État FrankenPHP'      => static::format(
+                    $workerStatus,
+                    console: fn (string $status): string => match ($status) {
+                        'actif'   => $this->color->ok('ACTIF'),
+                        'installe' => $this->color->info('INSTALLE'),
+                        default   => $this->color->warn('NON INSTALLE'),
+                    }
+                ),
+                'Services persistants' => count($persistent),
+                'Ramasse-miettes forcé' => static::format($forceGc, console: $formatEnabledStatus),
+            ];
+        });
 
         collect(static::$customDataResolvers)->each->__invoke();
     }
@@ -199,7 +241,75 @@ class About extends Command
      */
     protected function hasPhpFiles(string $path): bool
     {
-        return count(glob($path . '/*.php')) > 0;
+        if (! is_dir($path)) {
+            return false;
+        }
+
+        $files = glob($path . '/*.php');
+
+        return is_array($files) && $files !== [];
+    }
+
+    /**
+     * Vérifie si l'extension OPcache est active pour le SAPI courant.
+     */
+    protected function isOpcacheEnabled(): bool
+    {
+        if (! function_exists('opcache_get_status')) {
+            return false;
+        }
+
+        $status = @opcache_get_status(false);
+
+        return is_array($status) && (bool) ($status['opcache_enabled'] ?? false);
+    }
+
+    /**
+     * Détermine l'état courant du mode Worker FrankenPHP.
+     */
+    protected function resolveWorkerStatus(): string
+    {
+        if (Boot::isWorkerMode()) {
+            return 'actif';
+        }
+
+        $root = defined('ROOTPATH') ? rtrim(ROOTPATH, '/\\') . DIRECTORY_SEPARATOR : '';
+
+        if ($root !== '' && is_file($root . 'Caddyfile') && is_file($root . 'public' . DIRECTORY_SEPARATOR . 'frankenphp-worker.php')) {
+            return 'installe';
+        }
+
+        return 'non installe';
+    }
+
+    /**
+     * Retourne un résumé court du groupe et du pilote base de données actifs.
+     */
+    protected function resolveDatabaseSummary(): ?string
+    {
+        if (! class_exists(\BlitzPHP\Database\Config\Services::class)) {
+            return null;
+        }
+
+        try {
+            $dbConfig = (array) config('database');
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($dbConfig === []) {
+            return null;
+        }
+
+        $group = (string) ($dbConfig['connection'] ?? 'default');
+        if ($group === 'auto') {
+            $env   = environment();
+            $group = isset($dbConfig[$env]) && is_array($dbConfig[$env]) ? $env : 'default';
+        }
+
+        $driver = is_array($dbConfig[$group] ?? null) ? ($dbConfig[$group]['driver'] ?? null) : null;
+
+        return $driver ? sprintf('%s (%s)', $group, $driver) : $group;
     }
 
     /**
@@ -264,20 +374,20 @@ class About extends Command
     }
 
     /**
-     * Formatez la chaîne donnée pour la recherche.
+     * Formate la chaîne donnée pour la recherche et les clés JSON.
      */
     protected function toSearchKeyword(string $value): string
     {
-        return (string) Text::of($value)->lower()->snake();
+        return (string) Text::of($value)->slug('_', 'fr');
     }
 
     /**
-     * Videz les données enregistrées.
+     * Vide les données enregistrées.
      */
     public static function flushState(): void
     {
-        static::$data = [];
-
+        static::$data                = [];
+        static::$displayed           = [];
         static::$customDataResolvers = [];
     }
 }

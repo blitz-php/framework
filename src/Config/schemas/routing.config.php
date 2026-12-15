@@ -25,4 +25,5 @@ return Expect::structure([
     'use_supported_locales_only'  => Expect::bool(false),
     'module_routes'               => Expect::array()->default([]),
     'placeholder_samples'         => Expect::arrayOf('string', 'string')->default([]),
+    'health_route'                => Expect::type('string|bool|null')->default('/up'),
 ])->otherItems();
