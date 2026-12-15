@@ -24,52 +24,45 @@ class Namespaces extends Command
     protected string $description = 'Vérifie que vos namespaces sont correctement configurés.';
     protected string $service     = 'Service de configuration';
     protected array $options      = [
-        '-b' => ['Afficher uniquement les namespaces de la config de BlitzPHP.'],
-        '-r' => ['Afficher chaînes brutes du chemin.'],
-        '-m' => ['Spécifiez la longueur maximale des chaînes de chemin d\'accès à la sortie.', 60],
+        '-c|--config-only' => ['Afficher uniquement les namespaces de la config de BlitzPHP.'],
+        '-r|--raw'         => ['Afficher chaînes brutes du chemin.'],
+        '-m|--max-length'  => ['Spécifiez la longueur maximale des chaînes de chemin d\'accès à la sortie.', 60],
     ];
 
     public function handle()
     {
-        $m = (int) $this->option('m', 60);
+        $namespaces = true === (bool) $this->option('config-only', false)
+            ? config('autoload.psr4')
+            : service('autoloader')->getNamespace();
 
-        $tbody = true === $this->option('b')
-            ? $this->outputBlitzNamespaces($m)
-            : $this->outputAllNamespaces($m);
-
-        $table = [];
-
-        foreach ($tbody as $namespace) {
-            $table[] = [
-                'Namespace' => $namespace[0],
-                'Chemin'    => $namespace[1],
-                'Trouvé?'   => $namespace[2] ? 'Oui' : 'Manque',
-            ];
-        }
+        $tbody = $this->buildTable(
+            $namespaces,
+            (bool) $this->option('raw'),
+            (int) $this->option('max-length'),
+        );
 
         $this->alert()->info('Namespaces disponible dans votre application');
 
-        $this->table($table);
+        $this->table(['Namespace', 'Chemin', 'Trouvé?'], $tbody);
+
+        return EXIT_SUCCESS;
     }
 
-    private function outputAllNamespaces(int $maxLength): array
+    /**
+     * @param array<string, list<string>|string> $namespaces
+     *
+     * @return list<list<string>>
+     */
+    private function buildTable(array $namespaces, bool $raw, int $maxLength): array
     {
-        $autoloader = service('autoloader');
-
         $tbody = [];
 
-        foreach ($autoloader->getNamespace() as $ns => $paths) {
-            foreach ($paths as $path) {
-                if (null !== $this->option('r')) {
-                    $pathOutput = $this->truncate($path, $maxLength);
-                } else {
-                    $pathOutput = $this->truncate(clean_path($path), $maxLength);
-                }
-
+        foreach ($namespaces as $namespace => $paths) {
+            foreach ((array) $paths as $path) {
                 $tbody[] = [
-                    $ns,
-                    $pathOutput,
-                    is_dir($path),
+                    $namespace,
+                    $this->truncate($raw ? $path : clean_path($path), $maxLength),
+                    is_dir($path) ? 'Oui' : 'Manque',
                 ];
             }
         }
@@ -79,39 +72,10 @@ class Namespaces extends Command
 
     private function truncate(string $string, int $max): string
     {
-        $length = strlen($string);
-
-        if ($length > $max) {
-            return substr($string, 0, $max - 3) . '...';
+        if (mb_strlen($string) > $max) {
+            return mb_substr($string, 0, $max - 3) . '...';
         }
 
         return $string;
-    }
-
-    private function outputBlitzNamespaces(int $maxLength): array
-    {
-        $config = (object) config('autoload');
-
-        $tbody = [];
-
-        foreach ($config->psr4 as $ns => $paths) {
-            foreach ((array) $paths as $path) {
-                if (null !== $this->option('r')) {
-                    $pathOutput = $this->truncate($path, $maxLength);
-                } else {
-                    $pathOutput = $this->truncate(clean_path($path), $maxLength);
-                }
-
-                $path = realpath($path) ?: $path;
-
-                $tbody[] = [
-                    $ns,
-                    $pathOutput,
-                    is_dir($path),
-                ];
-            }
-        }
-
-        return $tbody;
     }
 }

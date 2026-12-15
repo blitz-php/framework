@@ -59,24 +59,42 @@ class Scaffold extends GeneratorCommand
             $controllerOpts['restful'] = $restful;
         }
 
-        $modelOpts = [
+        $modelOpts = array_filter([
             'table'   => $this->option('table'),
             'dbgroup' => $this->option('dbgroup'),
             'return'  => $this->option('return'),
-        ];
+        ], static fn (mixed $value): bool => $value !== null);
 
-        $name = ['name' => $this->argument('name')];
+        $className = $this->argument('name');
 
-        $this->call('make:controller', $name, array_merge($controllerOpts, $options));
+        if ($className === null || $className === '') {
+            $className = $this->prompt(lang('CLI.generator.className.default'));
+            $this->eol();
+        }
+
+        $name   = ['name' => $className];
+        $status = EXIT_SUCCESS;
+
+        $call = function (string $command, array $args, array $opts) use (&$status): void {
+            $result = $this->call($command, $args, $opts);
+
+            if ($result !== null && $result !== EXIT_SUCCESS) {
+                $status = EXIT_ERROR;
+            }
+        };
+
+        $call('make:controller', $name, array_merge($controllerOpts, $options));
 
         if ($this->commandExists('make:model')) {
-            $this->call('make:model', $name, array_merge($modelOpts, $options));
+            $call('make:model', $name, array_merge($modelOpts, $options));
         }
         if ($this->commandExists('make:migration')) {
-            $this->call('make:migration', $name, array_merge($options));
+            $call('make:migration', $name, array_diff_key($options, ['force' => true]));
         }
         if ($this->commandExists('make:seeder')) {
-            $this->call('make:seeder', $name, array_merge($options));
+            $call('make:seeder', $name, $options);
         }
+
+        return $status === EXIT_SUCCESS ? EXIT_SUCCESS : EXIT_ERROR;
     }
 }

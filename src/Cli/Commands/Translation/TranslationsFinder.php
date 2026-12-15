@@ -134,13 +134,17 @@ class TranslationsFinder extends Command
                 @mkdir($dir, 0777, true);
             }
 
-            $languageDiff = Arr::diffRecursive($foundLanguageKeys[$langFileName], $languageStoredKeys);
+            $languageStoredKeys = is_array($languageStoredKeys) ? $languageStoredKeys : [];
+            $resolvedKeys       = $this->findResolvedTranslations($langFileName, $currentLocale);
+            $knownKeys          = array_replace_recursive($resolvedKeys, $languageStoredKeys);
+
+            $languageDiff = Arr::diffRecursive($foundLanguageKeys[$langFileName], $knownKeys);
             $countNewKeys += Arr::countRecursive($languageDiff);
 
             if ($this->showNew) {
                 $tableRows = array_merge($this->arrayToTableRows($langFileName, $languageDiff), $tableRows);
             } else {
-                $newLanguageKeys = array_replace_recursive($foundLanguageKeys[$langFileName], $languageStoredKeys);
+                $newLanguageKeys = array_replace_recursive($languageDiff, $languageStoredKeys);
 
                 if ($languageDiff !== []) {
                     if (file_put_contents($languageFilePath, $this->templateFile($newLanguageKeys)) === false) {
@@ -172,9 +176,9 @@ class TranslationsFinder extends Command
             $this->eol()->border(char: '*');
         }
 
-        $this->justify('Fichiers analysés', $countFiles, ['second' => ['fg' => Color::GREEN]]);
-        $this->justify('Nouvelles traductions trouvées', $countNewKeys, ['second' => ['fg' => Color::GREEN]]);
-        $this->justify('Mauvaises traductions trouvées', count($badLanguageKeys), ['second' => ['fg' => Color::RED]]);
+        $this->justify('Fichiers analysés', (string) $countFiles, ['second' => ['fg' => Color::GREEN]]);
+        $this->justify('Nouvelles traductions trouvées', (string) $countNewKeys, ['second' => ['fg' => Color::GREEN]]);
+        $this->justify('Mauvaises traductions trouvées', (string) count($badLanguageKeys), ['second' => ['fg' => Color::RED]]);
 
         if ($this->verbose && $badLanguageKeys !== []) {
             $tableBadRows = [];
@@ -197,6 +201,35 @@ class TranslationsFinder extends Command
         if (! $this->showNew && $countNewKeys > 0) {
             $this->eol()->writer->bgRed('Note: Vous devez utiliser votre outil de linting pour résoudre les problèmes liés aux normes de codage.', true);
         }
+    }
+
+    /**
+     * Charge les traductions déjà résolubles pour un fichier et une locale donnés
+     * depuis tous les namespaces enregistrés (framework, paquets, application).
+     *
+     * @return array<string, mixed>
+     */
+    private function findResolvedTranslations(string $langFileName, string $currentLocale): array
+    {
+        $translations = [];
+
+        foreach (service('locator')->search("Translations/{$currentLocale}/{$langFileName}.php", 'php', false) as $file) {
+            if (! is_file($file)) {
+                continue;
+            }
+
+            $keys = require $file;
+
+            if (is_array($keys)) {
+                $translations[] = $keys;
+            }
+        }
+
+        if ($translations === []) {
+            return [];
+        }
+
+        return array_replace_recursive(...$translations);
     }
 
     /**

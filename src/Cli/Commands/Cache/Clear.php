@@ -11,6 +11,7 @@
 
 namespace BlitzPHP\Cli\Commands\Cache;
 
+use BlitzPHP\Autoloader\LocatorCached;
 use BlitzPHP\Cli\Console\Command;
 
 /**
@@ -63,6 +64,12 @@ class Clear extends Command
             $this->fail(sprintf('Erreur lors de l\'effacement du cache pour le pilote %s.', $driver));
 
             return EXIT_ERROR;
+        }
+
+        $locator = service('locator');
+
+        if ($driver === 'file' && $locator instanceof LocatorCached) {
+            $locator->deleteCache();
         }
 
         $this->ok(sprintf('Cache vidé pour le pilote %s.', $driver));

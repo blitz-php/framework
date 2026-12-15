@@ -24,7 +24,7 @@ class Publish extends Command
     protected string $name        = 'publish';
     protected string $description = 'Découvre et exécute toutes les classes Publisher prédéfinies.';
     protected array $arguments    = [
-        'directory' => ['[Optionel] Le répertoire à analyser dans chaque namespace.'],
+        'directory' => ['[Optionel] Le répertoire à analyser dans chaque namespace.', 'Publishers'],
     ];
     protected array $options = [
         '-n|--namespace' => ['Le namespace à partir duquel on devra chercher les fichiers à publier. Par défaut, tous les namespaces sont analysés.'],
@@ -45,28 +45,46 @@ class Publish extends Command
                 $this->write(lang('Publisher.publishMissingNamespace', [$directory, $namespace]));
             }
 
-            return;
+            return EXIT_ERROR;
         }
 
-        foreach ($publishers as $publisher) {
-            if ($publisher->publish()) {
-                $this->ok(lang('Publisher.publishSuccess', [
-                    $publisher::class,
-                    count($publisher->getPublished()),
-                    $publisher->getDestination(),
-                ]))->eol();
-            } else {
-                $this->fail(lang('Publisher.publishFailure', [
-                    $publisher::class,
-                    $publisher->getDestination(),
-                ]))->eol();
+        $failed = array_reduce(
+            $publishers,
+            function (bool $carry, Publisher $publisher): bool {
+                // Conservé hors de l'expression de retour afin que `||` ne court-circuite pas les publications après un échec.
+                $published = $this->publishOne($publisher);
 
-                foreach ($publisher->getErrors() as $file => $exception) {
-                    $this->write($file);
-                    $this->fail($exception->getMessage());
-                    $this->newLine();
-                }
-            }
+                return $carry || ! $published;
+            },
+            false,
+        );
+
+        return (int) $failed;
+    }
+
+    private function publishOne(Publisher $publisher): bool
+    {
+        if ($publisher->publish()) {
+            $this->ok(lang('Publisher.publishSuccess', [
+                $publisher::class,
+                count($publisher->getPublished()),
+                $publisher->getDestination(),
+            ]))->eol();
+
+            return true;
         }
+        
+        $this->fail(lang('Publisher.publishFailure', [
+            $publisher::class,
+            $publisher->getDestination(),
+        ]))->eol();
+
+        foreach ($publisher->getErrors() as $file => $exception) {
+            $this->write($file);
+            $this->fail($exception->getMessage());
+            $this->newLine();
+        }
+
+        return false;
     }
 }

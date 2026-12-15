@@ -37,18 +37,22 @@ final class Optimize extends Command
             $this->enableCaching();
             $this->clearCache();
             $this->removeDevPackages();
+
+            return EXIT_SUCCESS;
         } catch (RuntimeException) {
             $this->fail('La commande "klinge optimize" a échouée.')->eol();
 
             return EXIT_ERROR;
         }
-
-        return EXIT_SUCCESS;
     }
 
     private function clearCache(): void
     {
-        $locator = new LocatorCached(new Locator(service('autoloader')), new FileVarExportHandler());
+        $locator = service('locator');
+
+        if (! $locator instanceof LocatorCached) {
+            $locator = new LocatorCached($locator, new FileVarExportHandler(FRAMEWORK_STORAGE_PATH . 'cache'));
+        }
 
         $locator->deleteCache();
 
@@ -59,19 +63,19 @@ final class Optimize extends Command
 
     private function removeFile(string $cache): void
     {
-        if (is_file($cache)) {
-            $result = unlink($cache);
-
-            if ($result) {
-                $this->ok('"' . clean_path($cache) . '" supprimé.')->eol();
-
-                return;
-            }
-
-            $this->fail('Erreur lors de la suppression du fichier: ' . clean_path($cache));
-
-            throw new RuntimeException(__METHOD__);
+        if (! is_file($cache)) {
+            return;
         }
+
+        if (unlink($cache)) {
+            $this->ok(sprintf('"%s" supprimé.', clean_path($cache)))->eol();
+
+            return;
+        }
+
+        $this->fail(sprintf('Erreur lors de la suppression du fichier "%s"', clean_path($cache)));
+
+        throw new RuntimeException(__METHOD__);
     }
 
     private function enableCaching(): void
