@@ -21,16 +21,18 @@ interface LocatorInterface
      * Tente de localiser un fichier en examinant le nom d'un espace de noms
      * et en parcourant les fichiers d'espace de noms PSR-4 que nous connaissons.
      *
-     * @param string      $file   Le fichier d'espace de noms à localiser
-     * @param string|null $folder Le dossier dans l'espace de noms où nous devons rechercher le fichier.
-     * @param string      $ext    L'extension de fichier que le fichier doit avoir.
+     * @param non-empty-string      $file   Le fichier d'espace de noms à localiser
+     * @param non-empty-string|null $folder Le dossier dans l'espace de noms où nous devons rechercher le fichier.
+     * @param string                $ext    L'extension de fichier que le fichier doit avoir.
      *
-     * @return false|string Le chemin d'accès au fichier, ou false s'il n'est pas trouvé.
+     * @return false|non-empty-string Le chemin d'accès au fichier, ou false s'il n'est pas trouvé.
      */
     public function locateFile(string $file, ?string $folder = null, string $ext = 'php');
 
     /**
      * Examine une fichier et retourne le FQCN.
+     *
+     * @param non-empty-string $file
      */
     public function getClassname(string $file): string;
 
@@ -46,13 +48,15 @@ interface LocatorInterface
      *      'app/Modules/foo/Config/Routes.php',
      *      'app/Modules/bar/Config/Routes.php',
      *  ]
+     *
+     * @return list<non-empty-string>
      */
     public function search(string $path, string $ext = 'php', bool $prioritizeApp = true): array;
 
     /**
      * Recherchez le nom qualifié d'un fichier en fonction de l'espace de noms du premier chemin d'espace de noms correspondant.
      *
-     * @return false|string Le nom qualifié ou false si le chemin n'est pas trouvé
+     * @return class-string|false Le nom qualifié ou false si le chemin n'est pas trouvé
      */
     public function findQualifiedNameFromPath(string $path);
 
