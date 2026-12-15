@@ -95,7 +95,6 @@
     line-height: normal;
     margin: 5px 10px 15px 10px;
     width: calc(100% - 10px);
-    overflow-y: auto;
   }
   #debug-bar table strong {
     font-weight: 500;
@@ -330,6 +329,7 @@
       display: block;
       font-size: 12px;
       margin: 5px 5px 10px 5px;
+      overflow-x: auto;
     }
     #debug-bar table td,
     #debug-bar table th {

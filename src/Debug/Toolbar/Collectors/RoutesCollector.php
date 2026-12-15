@@ -40,16 +40,11 @@ class RoutesCollector extends BaseCollector
      */
     protected string $title = 'Routes';
 
-    private readonly DefinedRouteCollector $definedRouteCollector;
-    private readonly Router $router;
-    private bool $isAutoRoute = false;
-
-    public function __construct(?RouteCollection $routes = null, ?Router $router = null, ?DefinedRouteCollector $definedRouteCollector = null)
-    {
-        $rawRoutes                   = $routes ?? service('routes');
-        $this->router                = $router ?? service('router', $rawRoutes, null);
-        $this->definedRouteCollector = $definedRouteCollector ?? new DefinedRouteCollector($rawRoutes);
-        $this->isAutoRoute           = $rawRoutes->shouldAutoRoute();
+    public function __construct(
+        private ?RouteCollection $routes = null,
+        private ?Router $router = null,
+        private ?DefinedRouteCollector $definedRouteCollector = null,
+    ) {
     }
 
     /**
@@ -70,25 +65,41 @@ class RoutesCollector extends BaseCollector
      *      routes: list<array{
      *          method: string,
      *          route: string,
+     *          name: string,
      *          handler: string
-     *      }>
+     *      }>,
+     *      autoRoute: string,
      * }
      *
      * @throws ReflectionException
      */
     public function display(): array
     {
+        $rawRoutes             = $this->routes ?? service('routes');
+        $router                = $this->router ?? service('router', $rawRoutes, null);
+        $definedRouteCollector = $this->definedRouteCollector ?? new DefinedRouteCollector($rawRoutes);
+        $isAutoRoute           = $rawRoutes->shouldAutoRoute();
+
         // Récupère nos paramètres
         // Route sous forme de callback
-        if (is_callable($this->router->controllerName())) {
-            $method = new ReflectionFunction($this->router->controllerName());
+        if (is_callable($router->controllerName())) {
+            $method = new ReflectionFunction($router->controllerName());
         } else {
             try {
-                $method = new ReflectionMethod($this->router->controllerName(), $this->router->methodName());
+                $method = new ReflectionMethod($router->controllerName(), $router->methodName());
             } catch (ReflectionException) {
-                // Si nous sommes ici, la méthode n'existe pas
-                // et est probablement calculé dans _remap.
-                $method = new ReflectionMethod($this->router->controllerName(), '_remap');
+                try {
+                    // Si nous sommes ici, la méthode n'existe pas
+                    // et est probablement calculé dans _remap.
+                    $method = new ReflectionMethod($router->controllerName(), '_remap');
+                } catch (ReflectionException) {
+                    // Si nous sommes ici, c'est la page mise en cache qui a été renvoyée. Le router n'est pas executé.
+                    return [
+                        'matchedRoute' => [],
+                        'routes'       => [],
+                        'autoRoute'    => $isAutoRoute ? 'Activé' : 'Désactivé',
+                    ];
+                }
             }
         }
 
@@ -99,7 +110,7 @@ class RoutesCollector extends BaseCollector
         foreach ($rawParams as $key => $param) {
             $params[] = [
                 'name'  => '$' . $param->getName() . ' = ',
-                'value' => $this->router->params()[$key] ??
+                'value' => $router->params()[$key] ??
                     ' <empty> | default: '
                     . var_export(
                         $param->isDefaultValueAvailable() ? $param->getDefaultValue() : null,
@@ -110,10 +121,10 @@ class RoutesCollector extends BaseCollector
 
         $matchedRoute = [
             [
-                'directory'  => $this->router->directory(),
-                'controller' => is_string($controller = $this->router->controllerName()) ? $controller : 'Non défini',
-                'method'     => is_string($controller) ? $this->router->methodName() : 'Non définie',
-                'paramCount' => count($this->router->params()),
+                'directory'  => $router->directory(),
+                'controller' => is_string($controller = $router->controllerName()) ? $controller : 'Non défini',
+                'method'     => is_string($controller) ? $router->methodName() : 'Non définie',
+                'paramCount' => count($router->params()),
                 'truePCount' => count($params),
                 'params'     => $params,
             ],
@@ -122,7 +133,7 @@ class RoutesCollector extends BaseCollector
         // Routes définies
         $routes = [];
 
-        foreach ($this->definedRouteCollector->collect(false) as $route) {
+        foreach ($definedRouteCollector->collect(false) as $route) {
             // filtre pour les chaînes, car les rappels ne sont pas affichable
             if ($route['handler'] !== '(Closure)') {
                 $routes[] = [
@@ -137,7 +148,7 @@ class RoutesCollector extends BaseCollector
         return [
             'matchedRoute' => $matchedRoute,
             'routes'       => $routes,
-            'autoRoute'    => $this->isAutoRoute ? 'Activé' : 'Désactivé',
+            'autoRoute'    => $isAutoRoute ? 'Activé' : 'Désactivé',
         ];
     }
 
@@ -146,9 +157,11 @@ class RoutesCollector extends BaseCollector
      */
     public function getBadgeValue(): int
     {
-        $count = 0;
+        $rawRoutes             = $this->routes ?? service('routes');
+        $definedRouteCollector = $this->definedRouteCollector ?? new DefinedRouteCollector($rawRoutes);
+        $count                 = 0;
 
-        foreach ($this->definedRouteCollector->collect(false) as $route) {
+        foreach ($definedRouteCollector->collect(false) as $route) {
             if ($route['handler'] !== '(Closure)') {
                 $count++;
             }

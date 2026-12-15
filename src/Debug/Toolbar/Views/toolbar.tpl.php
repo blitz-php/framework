@@ -23,7 +23,7 @@ use BlitzPHP\View\Parser;
  */
 ?>
 <style type="text/css">/* BlitzPHP - Debug bar ======== Credit: CodeIgniter - https://codeigniter.com */<?= preg_replace('#[\r\n\t ]+#', ' ', file_get_contents(__DIR__ . '/toolbar.css')) ?></style>
-<script id="toolbar_js" type="text/javascript">/* BlitzPHP - Debug bar ======== Credit: CodeIgniter - https://codeigniter.com */var blitzSiteURL = "<?= rtrim(site_url(), '/') ?>"; <?= file_get_contents(__DIR__ . '/toolbar-min.js') ?></script>
+<script id="toolbar_js" type="text/javascript">/* BlitzPHP - Debug bar ======== Credit: CodeIgniter - https://codeigniter.com */var blitzSiteURL = "<?= rtrim(site_url(), '/') ?>"; <?= file_get_contents(__DIR__ . '/toolbar.js') ?> <?= file_get_contents(__DIR__ . '/toolbarstandalone.js') ?></script>
 <!-- BlitzPHP - Debug bar ======== Credit: CodeIgniter - https://codeigniter.com  -->
  <div id="debug-icon" class="debug-bar-ndisplay">
     <a id="debug-icon-link">
@@ -83,13 +83,13 @@ use BlitzPHP\View\Parser;
             </span>
         </h1>
 
-        <!-- Open/Close Toggle -->
+        <!-- Bouton Ouvrir/Fermer -->
         <a id="debug-bar-link" role="button" title="Ouvrir/Fermer">
             <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAEPSURBVEhL7ZVLDoJAEEThRuoGDwSEG+jCuFU34s3AK3APP1VDDSGMqI1xx0s6M/2rnlHEaMZElmWrPM+vsDvsYbQ7+us0TReSC2EBrEHxCevRYuppYLXkQpC8sVCuGfTvqSE3hFdFwUGuGfRvqSE35NUAfKZrbQNQm2jrMA+gOK+M+FmhDsRL5voHMA8gFGecq0JOXLWlQg7E7AMIxZnjOiZOEJ82gFCcedUE4gS56QP8yf8ywItz7e+RituKlkkDBoIOH4Nd4HZD4NsGYJ/Abn1xEVOcuZ8f0zc/tHiYmzTAwscBvDIK/veyQ9K/rnewjdF26q0kF1IUxZIFPAVW98x/a+qp8L2M/+HMhETRE6S8TxpZ7KGXAAAAAElFTkSuQmCC">
         </a>
     </div>
 
-    <!-- Timeline -->
+    <!-- Chronologie -->
     <div id="blitzphp-timeline" class="tab">
         <table class="timeline">
             <thead>
@@ -108,7 +108,7 @@ use BlitzPHP\View\Parser;
         </table>
     </div>
 
-    <!-- Collector-provided Tabs -->
+    <!-- Onglets fournis par les collecteurs -->
     <?php foreach ($collectors as $c) : ?>
         <?php if (! $c['isEmpty']) : ?>
             <?php if ($c['hasTabContent']) : ?>
@@ -124,7 +124,7 @@ use BlitzPHP\View\Parser;
     <!-- In & Out -->
     <div id="blitzphp-vars" class="tab">
 
-        <!-- VarData from Collectors -->
+        <!-- Données des collecteurs -->
         <?php if (isset($vars['varData'])) : ?>
             <?php foreach ($vars['varData'] as $heading => $items) : ?>
 
@@ -267,7 +267,7 @@ use BlitzPHP\View\Parser;
         <?php endif ?>
     </div>
 
-    <!-- Config Values -->
+    <!-- Valeurs de configuration -->
     <div id="blitzphp-config" class="tab">
         <h2>Configuration du système</h2>
 

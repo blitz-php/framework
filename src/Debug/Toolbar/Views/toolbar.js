@@ -240,7 +240,7 @@ var blitzphpDebugBar = {
             blitzphpDebugBar.switchClass(blitzphpDebugBar.toolbar, "debug-bar-ndisplay", "debug-bar-dinlineBlock");
         }
 
-        // Remember it for other page loads on this site
+        // Mémoriser pour les autres chargements de page sur ce site
         blitzphpDebugBar.createCookie("debug-bar-state", "", -1);
         blitzphpDebugBar.createCookie(
             "debug-bar-state",
@@ -335,6 +335,10 @@ var blitzphpDebugBar = {
         const OUTER_ELEMENTS = ["HTML", "BODY", "HEAD"];
 
         var getValidElementInner = function (node, reverse) {
+            if (node === null) {
+                return null;
+            }
+
             // gérer les balises invalides
             if (OUTER_ELEMENTS.indexOf(node.nodeName) !== -1) {
                 for (var i = 0; i < document.body.children.length; ++i) {
@@ -438,7 +442,7 @@ var blitzphpDebugBar = {
                 var debugPath = document.createElement("div"); // chemein
                 var childArray = startElement[0].parentNode.childNodes; // tableau des enfants cibles
                 var parent = startElement[0].parentNode;
-                var start, end;
+                let start, end;
 
                 // configuration du container
                 debugDiv.classList.add("debug-view");
@@ -755,7 +759,7 @@ var blitzphpDebugBar = {
         var rowGet = this.toolbar.querySelectorAll(
             'td[data-debugbar-route="GET"]'
         );
-        var patt = /\((?:[^)(]+|\((?:[^)(]+|\([^)(]*\))*\))*\)/;
+        var patt = /\(.+?\)/g;
 
         for (var i = 0; i < rowGet.length; i++) {
             row = rowGet[i];
@@ -781,10 +785,9 @@ var blitzphpDebugBar = {
                     '<form data-debugbar-route-tpl="' +
                     blitzphpDebugBar.trimSlash(row.innerText.replace(patt, "?")) +
                     '">' +
-                    row.innerText.replace(
-                        patt,
-                        '<input id="debugbar-route-id-' + i + '" type="text" placeholder="$1">'
-                    ) +
+                    row.innerText.replace(patt, function (match) {
+                        return '<input type="text" placeholder="' + match + '">';
+                    }) +
                     '<input type="submit" value="Go" class="debug-bar-mleft4">' +
                     "</form>";
             }

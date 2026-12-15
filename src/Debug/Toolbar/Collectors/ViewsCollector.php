@@ -48,29 +48,33 @@ class ViewsCollector extends BaseCollector
 
     /**
      * Instance du service de rendu
-     *
-     * @var View
      */
-    protected $viewer;
-
-    /**
-     * Compteur de vues
-     */
-    protected array $views = [];
+    protected ?View $viewer = null;
 
     /**
      * Constructeur.
      */
     public function __construct(?View $viewer = null)
     {
-        $this->viewer = $viewer ?? service('viewer');
+        $this->viewer = $viewer;
+    }
+
+    /**
+     * Initialise le service de vue à la demande.
+     */
+    private function initViewer(): void
+    {
+        $this->viewer ??= service('viewer');
     }
 
     /**
      * {@inheritDoc}
+     *
+     * @return list<array{name: string, component: string, start: float, duration: float}>
      */
     protected function formatTimelineData(): array
     {
+        $this->initViewer();
         $data = [];
 
         $rows = $this->viewer->getPerformanceData();
@@ -89,11 +93,15 @@ class ViewsCollector extends BaseCollector
 
     /**
      * {@inheritDoc}
+     *
+     * @return array<string, array<string, mixed>>
      */
     public function getVarData(): array
     {
+        $this->initViewer();
+
         return [
-            'Données de la vues' => array_filter($this->viewer->getData(), static fn ($data): bool => ! ($data instanceof ErrorBag)),
+            'Données des vues' => array_filter($this->viewer->getData(), static fn ($data): bool => ! ($data instanceof ErrorBag)),
         ];
     }
 
@@ -102,6 +110,8 @@ class ViewsCollector extends BaseCollector
      */
     public function getBadgeValue(): int
     {
+        $this->initViewer();
+
         return count($this->viewer->getPerformanceData());
     }
 
