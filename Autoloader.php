@@ -11,6 +11,7 @@
 
 namespace BlitzPHP\Autoloader;
 
+use Closure;
 use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
@@ -44,6 +45,14 @@ class Autoloader
      * @var list<non-empty-string>
      */
     protected array $files = [];
+
+    /**
+     * Stocke les closures enregistrées auprès de spl_autoload_register()
+     * afin que unregister() puisse retirer exactement les mêmes instances.
+     *
+     * @var list<Closure(string): void>
+     */
+    private array $registeredClosures = [];
 
     /**
      * Constructor.
@@ -80,6 +89,7 @@ class Autoloader
             'psr4'     => [],
             'classmap' => [],
             'files'    => [],
+            'helpers'  => [],
         ], $this->config);
 
         // Nous devons avoir au moins un, au cas contraire,
@@ -100,8 +110,8 @@ class Autoloader
             $this->files = $config->files;
         }
 
-        if (isset($config->helpers)) { // @phpstan-ignore-line
-            $this->helpers = array_merge($this->helpers, (array) $config->helpers);
+        if ($config->helpers !== []) { 
+            $this->helpers = [...$this->helpers, ...$config->helpers];
         }
 
         if (is_file(self::composerPath())) {
@@ -137,11 +147,20 @@ class Autoloader
      */
     public function register()
     {
+        // Conserve les instances exactes de Closure afin que unregister() puisse les retirer.
+        // La syntaxe first-class callable (ex. $this->loadClass(...)) crée une nouvelle
+        // instance Closure à chaque appel ; il faut donc réutiliser les mêmes instances.
+        $loadClassmap = $this->loadClassmap(...);
+        $loadClass    = $this->loadClass(...);
+
+        $this->registeredClosures[] = $loadClassmap;
+        $this->registeredClosures[] = $loadClass;
+
         // Enregistre l'autoloader pour les fichiers de notre classmap.
-        spl_autoload_register($this->loadClassmap(...), true);
+        spl_autoload_register($loadClassmap, true);
 
         // Ajoute l'autoloader PSR4.
-        spl_autoload_register($this->loadClass(...), true);
+        spl_autoload_register($loadClass, true);
 
         // Charge les fichiers non-class
         foreach ($this->files as $file) {
@@ -156,8 +175,11 @@ class Autoloader
      */
     public function unregister(): void
     {
-        spl_autoload_unregister($this->loadClass(...));
-        spl_autoload_unregister($this->loadClassmap(...));
+        foreach ($this->registeredClosures as $closure) {
+            spl_autoload_unregister($closure);
+        }
+
+        $this->registeredClosures = [];
     }
 
     /**
@@ -165,29 +187,29 @@ class Autoloader
      *
      * @param array<non-empty-string, list<non-empty-string>|non-empty-string>|non-empty-string $namespace
      */
-    public function addNamespace($namespace, ?string $path = null): self
+    public function addNamespace(array|string $namespace, ?string $path = null): static
     {
         if (is_string($namespace)) {
-			$namespace = [$namespace => $path];
-		}
+            $namespace = [$namespace => $path];
+        }
 
         foreach ($namespace as $prefix => $namespacedPath) {
-			$prefix = trim($prefix, '\\');
+            $prefix = trim($prefix, '\\');
 
-			if (is_array($namespacedPath)) {
-				foreach ($namespacedPath as $dir) {
-					$path                      = rtrim($dir, '\\/') . DIRECTORY_SEPARATOR;
-					$this->prefixes[$prefix][] = realpath($path) ?: $path;
-				}
+            if (is_array($namespacedPath)) {
+                foreach ($namespacedPath as $dir) {
+                    $path                      = rtrim($dir, '\\/') . DIRECTORY_SEPARATOR;
+                    $this->prefixes[$prefix][] = realpath($path) ?: $path;
+                }
 
-				continue;
-			}
+                continue;
+            }
 
-			$path                      = rtrim($namespacedPath, '\\/') . DIRECTORY_SEPARATOR;
-			$this->prefixes[$prefix][] = realpath($path) ?: $path;
-		}
+            $path                      = rtrim($namespacedPath, '\\/') . DIRECTORY_SEPARATOR;
+            $this->prefixes[$prefix][] = realpath($path) ?: $path;
+        }
 
-		$this->prefixes = array_map(fn($prefixes) => array_unique($prefixes), $this->prefixes);
+        $this->prefixes = array_map(static fn (array $prefixes): array => array_values(array_unique($prefixes)), $this->prefixes);
 
         return $this;
     }
@@ -211,7 +233,7 @@ class Autoloader
     /**
      * Retire un seul namespace des configurations psr4.
      */
-    public function removeNamespace(string $namespace): self
+    public function removeNamespace(string $namespace): static
     {
         if (isset($this->prefixes[trim($namespace, '\\')])) {
             unset($this->prefixes[trim($namespace, '\\')]);
@@ -223,27 +245,25 @@ class Autoloader
     /**
      * Charge une classe en utilisant le classmap disponible.
      *
-     * @param class-string $clas Le nom complet (FQCN) de la classe.
+     * @param class-string $class Le nom complet (FQCN) de la classe.
      *
-     * @return false|string
+     * @internal Pour l'utilisation de `spl_autoload_register`.
      */
-    public function loadClassmap(string $class)
+    public function loadClassmap(string $class): void
     {
         $file = $this->classmap[$class] ?? '';
 
         if (is_string($file) && $file !== '') {
-            return $this->includeFile($file);
+            $this->includeFile($file);
         }
-
-        return false;
     }
 
     /**
      * Charge un fichier a partir du non de classe fourni.
      *
-     * @internal Pour l'utilisation de `spl_autoload_register`.
+     * @param class-string $class Le nom complet (FQCN) de la classe.
      *
-     * @param class-string $class Le nom complet (FQCN) de la calsse.
+     * @internal Pour l'utilisation de `spl_autoload_register`.
      */
     public function loadClass(string $class): void
     {
@@ -317,6 +337,27 @@ class Autoloader
     {
         $namespacePaths = $composer->getPrefixesPsr4();
 
+        $only    = $composerPackages['only'] ?? [];
+        $exclude = $composerPackages['exclude'] ?? [];
+        if ($only !== [] && $exclude !== []) {
+            throw new LogicException('Impossible d\'utiliser "only" et "exclude" en même temps dans "Config\autoload::composer>packages".');
+        }
+
+        // Lorsqu'aucun filtrage de paquet n'est configuré (par défaut), tous les préfixes PSR-4
+        // de Composer peuvent être ajoutés directement sans parcourir InstalledVersions.
+        if ($only === [] && $exclude === []) {
+            $newPaths = [];
+
+            foreach ($namespacePaths as $namespace => $srcPaths) {
+                // Composer stocke les namespaces avec un antislash final, pas nous.
+                $newPaths[rtrim($namespace, '\\ ')] = $srcPaths;
+            }
+
+            $this->addNamespace($newPaths);
+
+            return;
+        }
+
         if (! method_exists(InstalledVersions::class, 'getAllRawData')) { // @phpstan-ignore function.alreadyNarrowedType
             throw new RuntimeException(
                 'Votre version de Composer est trop ancienne.'
@@ -330,12 +371,6 @@ class Autoloader
 
         foreach ($allData as $list) {
             $packageList = array_merge($packageList, $list['versions']);
-        }
-
-        $only    = $composerPackages['only'] ?? [];
-        $exclude = $composerPackages['exclude'] ?? [];
-        if ($only !== [] && $exclude !== []) {
-            throw new LogicException('Impossible d\'utiliser "only" et "exclude" en même temps dans "Config\autoload::composer>packages".');
         }
 
         // Recupere les chemins d'installation des packages pour ajouter les namespace pour la decouverte auto.
