@@ -4,6 +4,7 @@ use BlitzPHP\Cache\Handlers\Apcu;
 use BlitzPHP\Cache\Handlers\ArrayHandler;
 use BlitzPHP\Cache\Handlers\BaseHandler;
 use BlitzPHP\Cache\Handlers\Dummy;
+use BlitzPHP\Cache\Handlers\FailoverHandler;
 use BlitzPHP\Cache\Handlers\File;
 use BlitzPHP\Cache\Handlers\Memcached;
 use BlitzPHP\Cache\Handlers\RedisHandler;
@@ -167,6 +168,21 @@ return [
     ],
 
     /**
+     * -------------------------------------------------------------------------
+     * Paramètres du gestionnaire 'Failover'
+     * -------------------------------------------------------------------------
+     * Liste ordonnée des gestionnaires à tenter automatiquement en cas de panne.
+     *
+     * @var array<string, list<string>>
+     */
+    'failover' => [
+        'handlers' => [
+            'file',
+            'array',
+        ],
+    ],
+
+    /**
      * ------------------------------------------------- -------------------------
      * Gestionnaires de cache disponibles
      * ------------------------------------------------- -------------------------
@@ -180,6 +196,7 @@ return [
         'apcu'      => Apcu::class,
         'array'     => ArrayHandler::class,
         'dummy'     => Dummy::class,
+        'failover'  => FailoverHandler::class,
         'file'      => File::class,
         'memcached' => Memcached::class,
         'redis'     => RedisHandler::class,

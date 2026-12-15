@@ -12,6 +12,7 @@
 use BlitzPHP\Cache\Handlers\Apcu;
 use BlitzPHP\Cache\Handlers\ArrayHandler;
 use BlitzPHP\Cache\Handlers\Dummy;
+use BlitzPHP\Cache\Handlers\FailoverHandler;
 use BlitzPHP\Cache\Handlers\File;
 use BlitzPHP\Cache\Handlers\Memcached;
 use BlitzPHP\Cache\Handlers\RedisHandler;
@@ -45,10 +46,15 @@ return Expect::structure([
         'database' => Expect::int(0),
     ]),
 
+    'failover' => Expect::structure([
+        'handlers' => Expect::listOf('string')->default(['file', 'array'])->mergeDefaults(false),
+    ]),
+
     'valid_handlers' => Expect::arrayOf('string', 'string')->default([
         'apcu'      => Apcu::class,
         'array'     => ArrayHandler::class,
         'dummy'     => Dummy::class,
+        'failover'  => FailoverHandler::class,
         'file'      => File::class,
         'memcached' => Memcached::class,
         'redis'     => RedisHandler::class,
