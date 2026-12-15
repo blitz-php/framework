@@ -404,7 +404,7 @@ class Boot
     }
 
     /**
-     * Charge les fonctions communes de l'application et du système
+     * Charge les fonctions communes et les helpers de services de l'application et du système
      */
     protected function loadCommonFunctions(): void
     {
@@ -412,7 +412,12 @@ class Boot
             require_once APP_PATH . 'Helpers' . DS . 'common.php';
         }
 
+        if (is_file(APP_PATH . 'Helpers' . DS . 'services.php')) {
+            require_once APP_PATH . 'Helpers' . DS . 'services.php';
+        }
+
         require_once SYST_PATH . 'Helpers' . DS . 'common.php';
+        require_once SYST_PATH . 'Helpers' . DS . 'services.php';
     }
 
     /**
