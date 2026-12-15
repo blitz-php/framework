@@ -19,6 +19,7 @@ use BlitzPHP\Contracts\Http\ResponsableInterface;
 use BlitzPHP\Contracts\Router\RouteCollectionInterface;
 use BlitzPHP\Contracts\Support\Arrayable;
 use BlitzPHP\Controllers\BaseController;
+use BlitzPHP\Debug\ExceptionManager;
 use BlitzPHP\Debug\Timer;
 use BlitzPHP\Enums\Method;
 use BlitzPHP\Exceptions\PageNotFoundException;
@@ -192,12 +193,20 @@ class Dispatcher
         $this->request    = null;
         $this->response   = null;
         $this->router     = null;
+        $this->middleware = null;
         $this->controller = null;
         $this->method     = null;
         $this->output     = null;
 
         $this->startTime = null;
         $this->totalTime = 0;
+
+        $this->config    = (object) config('app');
+        $this->pageCache = service('responsecache');
+
+        if (Services::has(ExceptionManager::class)) {
+            Services::singleton(ExceptionManager::class)->resetForWorkerMode();
+        }
 
         if (! is_online() && class_exists(Kint::class, false)) {
             RichRenderer::$js_nonce         = null;

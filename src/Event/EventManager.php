@@ -338,6 +338,22 @@ class EventManager implements EventManagerInterface
     }
 
     /**
+     * Nettoie les écouteurs d'événements spécifiés et les journaux de performance entre deux requêtes en mode worker.
+     *
+     * @param list<string> $eventNames Noms des événements dont les écouteurs doivent être réinitialisés.
+     */
+    public function cleanupForWorkerMode(array $eventNames = []): void
+    {
+        foreach ($eventNames as $eventName) {
+            if (is_string($eventName) && $eventName !== '') {
+                $this->clearListeners($eventName);
+            }
+        }
+
+        $this->performanceLog = [];
+    }
+
+    /**
      * Crée un objet événement
      */
     protected function createEvent(string $name, mixed $target = null, array|object $argv = []): EventInterface

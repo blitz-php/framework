@@ -144,7 +144,9 @@ class BaseServices
      */
     public static function has(string $key): bool
     {
-        return isset(static::$instances[$key]);
+        return isset(static::$instances[$key])
+            || isset(static::$instances[self::serviceName($key)])
+            || isset(static::$instances[strtolower($key)]);
     }
 
     /**
@@ -242,7 +244,7 @@ class BaseServices
 
         $cache = static::$instances['cache'];
 
-        if (! $cache->ping()) {
+        if (method_exists($cache, 'ping') && ! $cache->ping() && method_exists($cache, 'reconnect')) {
             $cache->reconnect();
         }
     }
@@ -268,8 +270,10 @@ class BaseServices
      * Utilisé en mode « worker » pour préserver les services dont l'initialisation est coûteuse.
      *
      * Appelé à la FIN de chaque requête pour nettoyer l'état.
+     *
+     * @param array<string, mixed>|object $config
      */
-    public static function resetForWorkerMode(object $config): void
+    public static function resetForWorkerMode(array|object $config): void
     {
         // Réinitialiser les simulacres (uniquement à des fins de test ; la réinitialisation ne présente aucun risque)
         static::$mocks = [];
@@ -277,12 +281,30 @@ class BaseServices
         // Réinitialiser les fabriques
         static::$factories = [];
 
+        $rawPersistent = is_array($config)
+            ? ($config['persistent_services'] ?? [])
+            : ($config->persistent_services ?? []);
+
+        $persistentMap = [];
+
+        foreach ($rawPersistent as $name) {
+            $name                 = (string) $name;
+            $persistentMap[$name] = true;
+
+            $canonical                       = self::serviceName($name);
+            $persistentMap[$canonical]       = true;
+            $persistentMap[strtolower($name)] = true;
+        }
+
         // Traiter chaque instance de service
         $persistentInstances = [];
 
         foreach (static::$instances as $serviceName => $service) {
-            // Enregistrer les services dans la liste persistante
-            if (in_array($serviceName, $config->persistent_services, true)) {
+            if (
+                isset($persistentMap[$serviceName])
+                || isset($persistentMap[self::serviceName($serviceName)])
+                || isset($persistentMap[strtolower($serviceName)])
+            ) {
                 $persistentInstances[$serviceName] = $service;
             }
         }

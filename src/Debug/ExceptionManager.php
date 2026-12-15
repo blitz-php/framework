@@ -13,6 +13,7 @@ namespace BlitzPHP\Debug;
 
 use BlitzPHP\Exceptions\HttpException;
 use BlitzPHP\Exceptions\TokenMismatchException;
+use BlitzPHP\Initializer\Boot;
 use BlitzPHP\View\View;
 use Symfony\Component\Finder\SplFileInfo;
 use Throwable;
@@ -60,11 +61,55 @@ class ExceptionManager
             return;
         }
 
+        if (Boot::isWorkerMode()) {
+            $this->debugger->allowQuit(false);
+        }
+
         $this->registerWhoopsHandler()
             ->registerHttpErrorsHandler()
             ->registerAppHandlers();
 
         $this->debugger->register();
+    }
+
+    /**
+     * Réinitialise les gestionnaires Whoops entre deux requêtes en mode worker
+     * afin que le rendu (JSON, AJAX, HTML) corresponde à la requête courante.
+     */
+    public function resetForWorkerMode(): void
+    {
+        if (! $this->debugger) {
+            return;
+        }
+
+        $this->debugger->clearHandlers();
+        $this->debugger->allowQuit(false);
+
+        $this->registerWhoopsHandler()
+            ->registerHttpErrorsHandler()
+            ->registerAppHandlers();
+    }
+
+    /**
+     * Traite une exception non interceptée sans terminer le processus worker.
+     */
+    public function handleException(Throwable $e): void
+    {
+        if ($this->debugger !== null) {
+            if (Boot::isWorkerMode()) {
+                $this->debugger->allowQuit(false);
+            }
+
+            $this->debugger->handleException($e);
+
+            return;
+        }
+
+        service('logger')->error($e);
+
+        if (! headers_sent()) {
+            http_response_code(500);
+        }
     }
 
     /**

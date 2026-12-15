@@ -35,7 +35,7 @@ use BlitzPHP\Router\Dispatcher;
 class Boot
 {
     /**
-     * Whether the application was booted by `bootWorker()`.
+     * Indique si l'application a été démarrée via {@see self::bootWorker()}.
      */
     private static bool $workerMode = false;
 
@@ -167,6 +167,16 @@ class Boot
     public static function isWorkerMode(): bool
     {
         return self::$workerMode;
+    }
+
+    /**
+     * Définit manuellement l'état du mode worker (principalement pour les tests).
+     *
+     * @internal
+     */
+    public static function setWorkerMode(bool $enabled): void
+    {
+        self::$workerMode = $enabled;
     }
 
     /**
