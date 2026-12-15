@@ -32,6 +32,7 @@ use BlitzPHP\Http\Response;
 use BlitzPHP\Http\ServerRequest;
 use BlitzPHP\Loader\Load;
 use BlitzPHP\Lock\LockManager;
+use BlitzPHP\Pipeline\Pipeline;
 use BlitzPHP\Session\Store;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\Invade\Invader;
@@ -1426,5 +1427,21 @@ if (! function_exists('defer')) {
         }
 
         return $collection->add($callback, $name, $always);
+    }
+}
+
+if (! function_exists('pipeline')) {
+    /**
+     * Crée un nouveau pipeline et lui transmet optionnellement la donnée initiale.
+     */
+    function pipeline(mixed $passable = null): Pipeline
+    {
+        $pipeline = Services::pipeline(false);
+
+        if (func_num_args() > 0) {
+            $pipeline->send($passable);
+        }
+
+        return $pipeline;
     }
 }

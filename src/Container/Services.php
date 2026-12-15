@@ -44,6 +44,7 @@ use BlitzPHP\Http\Uri;
 use BlitzPHP\Http\UrlGenerator;
 use BlitzPHP\Lock\LockManager;
 use BlitzPHP\Mail\Mail;
+use BlitzPHP\Pipeline\Pipeline;
 use BlitzPHP\RateLimiter\Throttler;
 use BlitzPHP\Router\RouteCollection;
 use BlitzPHP\Router\Router;
@@ -327,6 +328,18 @@ class Services extends BaseServices
         $request ??= static::get('request');
 
         return new Negotiator($request);
+    }
+
+    /**
+     * Crée une nouvelle instance de pipeline pour chaîner des traitements métier.
+     */
+    public static function pipeline(bool $shared = false): Pipeline
+    {
+        if ($shared) {
+            return static::sharedInstance('pipeline');
+        }
+
+        return new Pipeline(static::get('container'));
     }
 
     /**
