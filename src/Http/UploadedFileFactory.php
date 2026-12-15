@@ -179,27 +179,56 @@ class UploadedFileFactory implements UploadedFileFactoryInterface
                 continue;
             }
 
-            if (is_array($value) && isset($value['tmp_name']) && is_array($value['tmp_name'])) {
-                $normalized[$key] = $normalizeUploadedFileSpecification($value);
+            if (! is_array($value)) {
+                throw new InvalidArgumentException('Valeur non valide dans la spécification des fichiers');
+            }
+
+            if (static::isFileSpecification($value)) {
+                $normalized[$key] = is_array($value['tmp_name'])
+                    ? $normalizeUploadedFileSpecification($value)
+                    : static::makeUploadedFile($value);
 
                 continue;
             }
 
-            if (is_array($value) && isset($value['tmp_name'])) {
-                $normalized[$key] = self::makeUploadedFile($value);
-
-                continue;
-            }
-
-            if (is_array($value)) {
-                $normalized[$key] = self::normalizeUploadedFiles($value);
-
-                continue;
-            }
-
-            throw new InvalidArgumentException('Valeur non valide dans la spécification des fichiers');
+            $normalized[$key] = self::normalizeUploadedFiles($value);
         }
 
         return $normalized;
+    }
+
+    /**
+     * Reconnaît les attributs parallèles d'upload PHP par leurs types de feuilles plutôt que par les noms de champs.
+     */
+    protected static function isFileSpecification(array $files): bool
+    {
+        return isset($files['tmp_name'], $files['size'], $files['error'])
+            && static::isFileAttributeTree($files['tmp_name'], $files['size'], $files['error']);
+    }
+
+    /**
+     * Valide les arbres/feuilles correspondants tmp_name, size et error avant transposition.
+     */
+    protected static function isFileAttributeTree(mixed $tmpName, mixed $size, mixed $error): bool
+    {
+        if (! is_array($tmpName)) {
+            return is_string($tmpName)
+                && (is_int($size) || (is_string($size) && ctype_digit($size)))
+                && (is_int($error) || (is_string($error) && ctype_digit($error)));
+        }
+        if (! is_array($size) || ! is_array($error)) {
+            return false;
+        }
+
+        foreach ($tmpName as $key => $value) {
+            if (! array_key_exists($key, $size) || ! array_key_exists($key, $error)) {
+                return false;
+            }
+            if (! static::isFileAttributeTree($value, $size[$key], $error[$key])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

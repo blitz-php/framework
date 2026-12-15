@@ -11,6 +11,7 @@
 
 namespace BlitzPHP\Http;
 
+use BlitzPHP\Exceptions\BadRequestException;
 use BlitzPHP\Utilities\Iterable\Arr;
 use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -92,7 +93,7 @@ class ServerRequestFactory implements ServerRequestFactoryInterface
 
         $request = $request->withEnv('ORIGINAL_REQUEST_METHOD', $method);
         if (isset($parsedBody['_method'])) {
-            $request = $request->withEnv('REQUEST_METHOD', $parsedBody['_method']);
+            $request = $request->withEnv('REQUEST_METHOD', static::normalizeOverrideMethod($parsedBody['_method']));
             unset($parsedBody['_method']);
             $override = true;
         }
@@ -102,6 +103,23 @@ class ServerRequestFactory implements ServerRequestFactoryInterface
         }
 
         return $request->withParsedBody($parsedBody);
+    }
+
+    /**
+     * Normalise et valide une valeur de surcharge de méthode HTTP.
+     *
+     * @throws BadRequestException Si la valeur de méthode est invalide.
+     */
+    protected static function normalizeOverrideMethod(mixed $method): string
+    {
+        if (is_string($method)) {
+            $method = strtoupper($method);
+            if (preg_match('/^[A-Z]+(?:[-_][A-Z]+)*$/D', $method)) {
+                return $method;
+            }
+        }
+
+        throw new BadRequestException('Surcharge de méthode HTTP invalide.');
     }
 
     /**
@@ -164,26 +182,34 @@ class ServerRequestFactory implements ServerRequestFactoryInterface
      */
     private static function normalizeServer(array $server, ?callable $apacheRequestHeaderCallback = null): array
     {
+        if (! isset($server['HTTP_AUTHORIZATION']) && isset($server['REDIRECT_HTTP_AUTHORIZATION'])) {
+            $server['HTTP_AUTHORIZATION'] = $server['REDIRECT_HTTP_AUTHORIZATION'];
+        }
+
         if (null === $apacheRequestHeaderCallback && function_exists('apache_request_headers')) {
             $apacheRequestHeaderCallback = 'apache_request_headers';
         }
 
-        // Si la valeur HTTP_AUTHORIZATION est déjà définie, ou si le callback n'est pas appelable, nous renvoyons les parameters server sans changements
-        if (isset($server['HTTP_AUTHORIZATION']) || ! is_callable($apacheRequestHeaderCallback)) {
-            return $server;
+        if (! isset($server['HTTP_AUTHORIZATION']) && is_callable($apacheRequestHeaderCallback)) {
+            $apacheRequestHeaders = array_change_key_case((array) $apacheRequestHeaderCallback());
+            if (isset($apacheRequestHeaders['authorization'])) {
+                $server['HTTP_AUTHORIZATION'] = $apacheRequestHeaders['authorization'];
+
+                return $server;
+            }
         }
 
-        $apacheRequestHeaders = $apacheRequestHeaderCallback();
-        if (isset($apacheRequestHeaders['Authorization'])) {
-            $server['HTTP_AUTHORIZATION'] = $apacheRequestHeaders['Authorization'];
-
-            return $server;
-        }
-
-        if (isset($apacheRequestHeaders['authorization'])) {
-            $server['HTTP_AUTHORIZATION'] = $apacheRequestHeaders['authorization'];
-
-            return $server;
+        if (! isset($server['HTTP_AUTHORIZATION'])) {
+            if (isset($server['PHP_AUTH_DIGEST'])) {
+                $digest                       = $server['PHP_AUTH_DIGEST'];
+                $server['HTTP_AUTHORIZATION'] = str_starts_with(strtolower($digest), 'digest ')
+                    ? $digest
+                    : 'Digest ' . $digest;
+            } elseif (isset($server['PHP_AUTH_USER'])) {
+                $server['HTTP_AUTHORIZATION'] = 'Basic ' . base64_encode(
+                    $server['PHP_AUTH_USER'] . ':' . ($server['PHP_AUTH_PW'] ?? ''),
+                );
+            }
         }
 
         return $server;

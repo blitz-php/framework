@@ -35,6 +35,7 @@ use Psr\Http\Message\UriInterface;
  */
 class ServerRequest implements ServerRequestInterface
 {
+    use HeaderValidationTrait;
     /**
      * Tableau de paramètres analysés à partir de l'URL.
      */
@@ -156,7 +157,7 @@ class ServerRequest implements ServerRequestInterface
      *
      * @var list<string>
      */
-    protected array $emulatedAttributes = ['session', 'flash', 'webroot', 'base', 'params', 'here'];
+    protected array $emulatedAttributes = ['session', 'webroot', 'base', 'params', 'here'];
 
     /**
      * Tableau de fichiers.
@@ -342,28 +343,18 @@ class ServerRequest implements ServerRequestInterface
     public function clientIp(): string
     {
         if ($this->trustProxy && $this->getEnv('HTTP_X_FORWARDED_FOR')) {
-            $addresses = array_map('trim', explode(',', $this->getEnv('HTTP_X_FORWARDED_FOR')));
-            $addresses = array_filter($addresses, static fn ($ip) => filter_var($ip, FILTER_VALIDATE_IP) !== false);
+            $addresses = array_map('trim', explode(',', (string) $this->getEnv('HTTP_X_FORWARDED_FOR')));
+            $n         = count($addresses);
 
-            if ($addresses === []) {
-                $ip = $this->getEnv('REMOTE_ADDR', '0.0.0.0');
-
-                return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
+            if (count($this->trustedProxies) > 0) {
+                // Ignore les proxys de confiance et prend l'IP la plus à droite qui n'est pas un proxy de confiance.
+                $untrusted = array_values(array_diff($addresses, $this->trustedProxies));
+                if (count($untrusted) > 0) {
+                    return $untrusted[count($untrusted) - 1];
+                }
+            } elseif ($n > 0) {
+                return $addresses[$n - 1];
             }
-
-            $trusted = $this->trustedProxies !== [];
-            $n       = count($addresses);
-
-            if ($trusted) {
-                $trusted = array_diff($addresses, $this->trustedProxies);
-                $trusted = (count($trusted) === 1);
-            }
-
-            if ($trusted) {
-                return $addresses[0];
-            }
-
-            return $addresses[$n - 1];
         }
 
         if ($this->trustProxy && $this->getEnv('HTTP_X_REAL_IP')) {
@@ -380,13 +371,19 @@ class ServerRequest implements ServerRequestInterface
     /**
      * Enregistrer des proxys de confiance
      *
+     * Si le REMOTE_ADDR de la requête provient d'un proxy de confiance,
+     * `trustProxy` sera également défini sur true.
+     *
      * @param list<string> $proxies ips liste des proxys de confiance
      */
     public function setTrustedProxies(array $proxies): void
     {
         $this->trustedProxies = $proxies;
-        $this->trustProxy     = true;
-        $this->uri            = $this->uri->withScheme($this->scheme());
+        $remoteAddr           = $this->getEnv('REMOTE_ADDR');
+        if (in_array($remoteAddr, $proxies, true)) {
+            $this->trustProxy = true;
+        }
+        $this->uri = $this->uri->withScheme($this->scheme());
     }
 
     /**
@@ -533,15 +530,30 @@ class ServerRequest implements ServerRequestInterface
      */
     protected function _acceptHeaderDetector(array $detect): bool
     {
-        $acceptHeaders = explode(',', (string) $this->getEnv('HTTP_ACCEPT'));
+        $options = $detect['accept'];
+        $exclude = $detect['exclude'] ?? null;
+        if ($exclude) {
+            $options = array_merge($options, $exclude);
+        }
 
-        foreach ($detect['accept'] as $header) {
-            if (in_array($header, $acceptHeaders, true)) {
-                return true;
+        $accepted = null;
+
+        foreach ($this->parseAccept() as $acceptTypes) {
+            $common = array_intersect($acceptTypes, $options);
+            if ($common !== []) {
+                $accepted = reset($common);
+                break;
             }
         }
 
-        return false;
+        if ($accepted === null) {
+            return false;
+        }
+        if ($exclude && in_array($accepted, $exclude, true)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -848,6 +860,9 @@ class ServerRequest implements ServerRequestInterface
      */
     public function withHeader(string $name, $value): static
     {
+        $this->assertHeaderName($name);
+        $filtered                 = $this->filterHeaderValue($value);
+        $value                    = is_array($value) ? $filtered : $filtered[0];
         $new                      = clone $this;
         $name                     = $this->normalizeHeaderName($name);
         $new->_environment[$name] = $value;
@@ -867,13 +882,15 @@ class ServerRequest implements ServerRequestInterface
      */
     public function withAddedHeader(string $name, $value): static
     {
+        $this->assertHeaderName($name);
+        $value    = $this->filterHeaderValue($value);
         $new      = clone $this;
         $name     = $this->normalizeHeaderName($name);
         $existing = [];
         if (isset($new->_environment[$name])) {
-            $existing = (array) $new->_environment[$name];
+            $existing = $this->filterHeaderValue($new->_environment[$name]);
         }
-        $existing                 = array_merge($existing, (array) $value);
+        $existing                 = array_merge($existing, $value);
         $new->_environment[$name] = $existing;
 
         return $new;
@@ -920,7 +937,7 @@ class ServerRequest implements ServerRequestInterface
     {
         $new = clone $this;
 
-        if (! preg_match('/^[!#$%&\'*+.^_`\|~0-9a-z-]+$/i', $method)) {
+        if (! preg_match('/^[!#$%&\'*+.^_`\|~0-9a-z-]+\z/i', $method)) {
             throw new InvalidArgumentException(sprintf(
                 'Méthode HTTP non prise en charge "%s" fournie',
                 $method,
@@ -929,6 +946,26 @@ class ServerRequest implements ServerRequestInterface
         $new->_environment['REQUEST_METHOD'] = $method;
 
         return $new;
+    }
+
+    /**
+     * Retourne les paramètres de requête filtrés pour inclure ou exclure les clés spécifiées.
+     *
+     * @throws InvalidArgumentException Lorsque `$only` et `$exclude` sont tous deux fournis.
+     */
+    public function getFilteredQueryParams(array $only = [], array $exclude = []): array
+    {
+        if ($only !== [] && $exclude !== []) {
+            throw new InvalidArgumentException('Spécifiez `$only` ou `$exclude`, pas les deux.');
+        }
+
+        $params = $this->getQueryParams();
+
+        if ($only !== []) {
+            return array_intersect_key($params, array_flip($only));
+        }
+
+        return array_diff_key($params, array_flip($exclude));
     }
 
     /**
@@ -1018,8 +1055,12 @@ class ServerRequest implements ServerRequestInterface
      */
     public function domain(int $tldLength = 1): string
     {
-        if (empty($host = $this->host())) {
+        $host = $this->hostname();
+        if (! $host) {
             return '';
+        }
+        if ($this->isIpHost($host)) {
+            return $host;
         }
 
         $segments = explode('.', $host);
@@ -1038,13 +1079,43 @@ class ServerRequest implements ServerRequestInterface
      */
     public function subdomains(int $tldLength = 1): array
     {
-        if (empty($host = $this->host())) {
+        $host = $this->hostname();
+        if (! $host || $this->isIpHost($host)) {
             return [];
         }
 
         $segments = explode('.', $host);
 
         return array_slice($segments, 0, -1 * ($tldLength + 1));
+    }
+
+    /**
+     * Récupère l'hôte sans son port, pour domain() et subdomains().
+     */
+    protected function hostname(): ?string
+    {
+        $host = $this->host();
+        if (! $host) {
+            return $host;
+        }
+
+        if (str_starts_with($host, '[')) {
+            $end = strpos($host, ']');
+
+            return $end === false ? $host : substr($host, 0, $end + 1);
+        }
+
+        $colon = strrpos($host, ':');
+
+        return $colon === false ? $host : substr($host, 0, $colon);
+    }
+
+    /**
+     * Vérifie si le nom d'hôte est une adresse IP (sans domaine ni sous-domaines).
+     */
+    protected function isIpHost(string $host): bool
+    {
+        return str_starts_with($host, '[') || filter_var($host, FILTER_VALIDATE_IP) !== false;
     }
 
     /**
@@ -1374,7 +1445,7 @@ class ServerRequest implements ServerRequestInterface
         }
 
         // Remplissez paresseusement ces données car elles ne sont généralement pas utilisées.
-        preg_match('/^HTTP\/([\d.]+)$/', (string) $this->getEnv('SERVER_PROTOCOL'), $match);
+        preg_match('/^HTTP\/([\d.]+)\z/', (string) $this->getEnv('SERVER_PROTOCOL'), $match);
         $protocol = '1.1';
         if (isset($match[1])) {
             $protocol = $match[1];
@@ -1394,7 +1465,7 @@ class ServerRequest implements ServerRequestInterface
      */
     public function withProtocolVersion(string $version): static
     {
-        if (! preg_match('/^(1\.[01]|2(\.[0])?)$/', $version)) {
+        if (! preg_match('/^(1\.[01]|[23](?:\.0)?)\z/', $version)) {
             throw new InvalidArgumentException(sprintf('Version de protocole `%s` non prise en charge fournie.', $version));
         }
         $new           = clone $this;
@@ -1416,8 +1487,12 @@ class ServerRequest implements ServerRequestInterface
     public function getEnv(string $key, ?string $default = null)
     {
         $key = strtoupper($key);
-        if (! array_key_exists($key, $this->_environment) || null === $this->_environment[$key]) {
-            $this->_environment[$key] = env($key, $default);
+        if (! array_key_exists($key, $this->_environment)) {
+            $this->_environment[$key] = env($key);
+        }
+
+        if ($this->_environment[$key] === null) {
+            return $default;
         }
 
         if (is_array($this->_environment[$key])) {
@@ -1578,7 +1653,9 @@ class ServerRequest implements ServerRequestInterface
     {
         $new = clone $this;
         if (in_array($name, $this->emulatedAttributes, true)) {
-            // $new->{$name} = $value;
+            if ($name !== 'here') {
+                $new->{$name} = $value;
+            }
         } else {
             $new->attributes[$name] = $value;
         }
@@ -1770,7 +1847,7 @@ class ServerRequest implements ServerRequestInterface
         $new      = clone $this;
         $new->uri = $uri;
 
-        if ($preserveHost && $this->hasHeader('Host')) {
+        if ($preserveHost && $this->getHeaderLine('Host') !== '') {
             return $new;
         }
 
@@ -1821,12 +1898,11 @@ class ServerRequest implements ServerRequestInterface
         }
 
         $target = $this->uri->getPath();
+        if (! str_starts_with($target, '/')) {
+            $target = '/' . $target;
+        }
         if ('' !== $query = $this->uri->getQuery()) {
             $target .= '?' . $query;
-        }
-
-        if ($target === '') {
-            $target = '/';
         }
 
         return $target;
@@ -1857,7 +1933,7 @@ class ServerRequest implements ServerRequestInterface
             'charset'  => $this->negotiator()->charset($supported),
             'encoding' => $this->negotiator()->encoding($supported),
             'language' => $this->negotiator()->language($supported),
-            default    => throw new HttpException($type . ' is not a valid negotiation type. Must be one of: media, charset, encoding, language.'),
+            default    => throw new HttpException($type . ' n\'est pas un type de négociation valide. Valeurs attendues : media, charset, encoding, language.'),
         };
     }
 
