@@ -460,4 +460,26 @@ class Memcached extends BaseHandler
     {
         return (bool) $this->Memcached->increment($this->_config['prefix'] . $group);
     }
+
+    /**
+     * Vérifie que la connexion Memcached répond toujours.
+     */
+    public function ping(): bool
+    {
+        if (! isset($this->Memcached)) {
+            return false;
+        }
+
+        $versions = $this->Memcached->getVersion();
+
+        return $versions !== false && $versions !== [];
+    }
+
+    /**
+     * Rétablit la connexion Memcached.
+     */
+    public function reconnect(): bool
+    {
+        return $this->init($this->_config);
+    }
 }

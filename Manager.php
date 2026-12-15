@@ -598,4 +598,24 @@ class Manager implements CacheInterface
 
         return $this->set($key, $value, $seconds);
     }
+
+    /**
+     * Vérifie si la connexion au gestionnaire de cache actif est opérationnelle.
+     */
+    public function ping(): bool
+    {
+        $backend = $this->factory();
+
+        return method_exists($backend, 'ping') ? $backend->ping() : true;
+    }
+
+    /**
+     * Rétablit la connexion au gestionnaire de cache actif.
+     */
+    public function reconnect(): bool
+    {
+        $backend = $this->factory();
+
+        return method_exists($backend, 'reconnect') ? $backend->reconnect() : true;
+    }
 }

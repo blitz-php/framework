@@ -738,6 +738,22 @@ class Cache implements ArrayAccess, LockProviderInterface, RepositoryInterface
     }
 
     /**
+     * Vérifie si la connexion au gestionnaire de cache sous-jacent est active.
+     */
+    public function ping(): bool
+    {
+        return method_exists($this->manager, 'ping') ? $this->manager->ping() : true;
+    }
+
+    /**
+     * Rétablit la connexion au gestionnaire de cache sous-jacent.
+     */
+    public function reconnect(): bool
+    {
+        return method_exists($this->manager, 'reconnect') ? $this->manager->reconnect() : true;
+    }
+
+    /**
      * {@inheritDoc}
      */
     public function lock(string $name, int $seconds = 0, ?string $owner = null): LockInterface

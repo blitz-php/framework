@@ -424,4 +424,20 @@ abstract class BaseHandler implements CacheInterface
 
         return (int) $datetime->add($ttl)->format('U');
     }
+
+    /**
+     * Vérifie si la connexion au backend de cache est toujours active.
+     */
+    public function ping(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Rétablit la connexion au backend de cache.
+     */
+    public function reconnect(): bool
+    {
+        return $this->init($this->_config);
+    }
 }

@@ -625,6 +625,36 @@ class RedisHandler extends BaseHandler
     }
 
     /**
+     * Vérifie que la connexion Redis répond toujours.
+     */
+    public function ping(): bool
+    {
+        if (! isset($this->Redis)) {
+            return false;
+        }
+
+        try {
+            if ($this->Redis instanceof RedisCluster) {
+                $masters = $this->Redis->_masters();
+
+                return $masters !== [] && $this->Redis->ping($masters[0]) !== false;
+            }
+
+            return $this->Redis->ping() !== false;
+        } catch (RedisException|RedisClusterException) {
+            return false;
+        }
+    }
+
+    /**
+     * Rétablit la connexion Redis.
+     */
+    public function reconnect(): bool
+    {
+        return $this->init($this->_config);
+    }
+
+    /**
      * Se déconnecte du serveur redis
      */
     public function __destruct()
