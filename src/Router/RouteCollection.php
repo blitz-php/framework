@@ -19,9 +19,30 @@ use BlitzPHP\Utilities\String\Text;
 use Closure;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
+use ReflectionClass;
+use ReflectionFunction;
+use Throwable;
 
 class RouteCollection implements RouteCollectionInterface
 {
+    /**
+     * Propriétés restaurées après la collecte d'un callback pour un autre environnement.
+     */
+    private const ENVIRONMENT_SETTINGS = [
+        'group',
+        'currentOptions',
+        'defaultNamespace',
+        'defaultController',
+        'defaultMethod',
+        'defaultPlaceholder',
+        'translateURIDashes',
+        'autoRoute',
+        'override404',
+        'placeholders',
+        'prioritize',
+        'useSupportedLocalesOnly',
+        'HTTPVerb',
+    ];
     /**
      * L'espace de noms à ajouter à tous les contrôleurs.
      * Par défaut, les espaces de noms globaux (\)
@@ -55,7 +76,7 @@ class RouteCollection implements RouteCollectionInterface
      *
      * Non utilisé ici. Valeur d'intercommunication pour la classe Routeur.
      */
-    protected bool $translateURIDashes = true;
+    protected bool $translateURIDashes = false;
 
     /**
      * S'il faut faire correspondre l'URI aux contrôleurs
@@ -114,6 +135,7 @@ class RouteCollection implements RouteCollectionInterface
         Method::OPTIONS => [],
         Method::GET     => [],
         Method::HEAD    => [],
+        Method::QUERY   => [],
         Method::POST    => [],
         Method::PATCH   => [],
         Method::PUT     => [],
@@ -122,6 +144,32 @@ class RouteCollection implements RouteCollectionInterface
         Method::CONNECT => [],
         'CLI'           => [],
     ];
+
+    /**
+     * Gestionnaires de toutes les routes définies, y compris celles ignorées par hostname/subdomain/environnement.
+     *
+     * @var list<(Closure(mixed...): (ResponseInterface|string|void))|string>
+     */
+    private array $definedHandlers = [];
+
+    /**
+     * Contrôleurs résolus à partir de $definedHandlers.
+     *
+     * @var list<string>|null
+     */
+    private ?array $definedControllers = null;
+
+    /**
+     * Callbacks pour d'autres environnements avec leur contexte de déclaration.
+     *
+     * @var list<array{Closure(RouteCollection): void, string|null, array<string, mixed>|null, string}>
+     */
+    private array $environmentCallbacks = [];
+
+    /**
+     * Indique si la collecte d'un callback pour un autre environnement est en cours.
+     */
+    private bool $collectingEnvironment = false;
 
     /**
      * Tableau des noms des routes
@@ -137,6 +185,7 @@ class RouteCollection implements RouteCollectionInterface
         Method::OPTIONS => [],
         Method::GET     => [],
         Method::HEAD    => [],
+        Method::QUERY   => [],
         Method::POST    => [],
         Method::PATCH   => [],
         Method::PUT     => [],
@@ -220,18 +269,18 @@ class RouteCollection implements RouteCollectionInterface
      */
     public function __construct(protected LocatorInterface $locator, object $routing)
     {
-        $this->httpHost = env('HTTP_HOST');
+        $this->httpHost = service('request')->getEnv('HTTP_HOST');
 
         // Configuration basée sur le fichier de config. Laissez le fichier routes substituer.
-        $this->defaultNamespace        = rtrim($routing->default_namespace ?: $this->defaultNamespace, '\\') . '\\';
-        $this->defaultController       = $routing->default_controller ?: $this->defaultController;
-        $this->defaultMethod           = $routing->default_method ?: $this->defaultMethod;
-        $this->translateURIDashes      = $routing->translate_uri_dashes ?: $this->translateURIDashes;
-        $this->override404             = $routing->fallback ?: $this->override404;
-        $this->autoRoute               = $routing->auto_route ?: $this->autoRoute;
-        $this->routeFiles              = $routing->route_files ?: $this->routeFiles;
-        $this->prioritize              = $routing->prioritize ?: $this->prioritize;
-        $this->useSupportedLocalesOnly = $routing->use_supported_locales_only ?: $this->useSupportedLocalesOnly;
+        $this->defaultNamespace        = rtrim(($routing->default_namespace ?? null) ?: $this->defaultNamespace, '\\') . '\\';
+        $this->defaultController       = ($routing->default_controller ?? null) ?: $this->defaultController;
+        $this->defaultMethod           = ($routing->default_method ?? null) ?: $this->defaultMethod;
+        $this->translateURIDashes      = $routing->translate_uri_dashes ?? $this->translateURIDashes;
+        $this->override404             = $routing->fallback ?? $this->override404;
+        $this->autoRoute               = $routing->auto_route ?? $this->autoRoute;
+        $this->routeFiles              = ($routing->route_files ?? null) ?: $this->routeFiles;
+        $this->prioritize              = $routing->prioritize ?? $this->prioritize;
+        $this->useSupportedLocalesOnly = $routing->use_supported_locales_only ?? $this->useSupportedLocalesOnly;
 
         // Normaliser la chaîne de path dans le tableau routeFiles.
         foreach ($this->routeFiles as $routeKey => $routesFile) {
@@ -270,7 +319,7 @@ class RouteCollection implements RouteCollectionInterface
                 continue;
             }
 
-            require_once $routesFile;
+            require $routesFile;
         }
 
         $this->discoverRoutes();
@@ -291,7 +340,10 @@ class RouteCollection implements RouteCollectionInterface
             $this->routesNames[$verb] = [];
         }
 
-        $this->routesOptions = [];
+        $this->routesOptions        = [];
+        $this->definedHandlers      = [];
+        $this->definedControllers   = null;
+        $this->environmentCallbacks = [];
 
         $this->prioritizeDetected = false;
         $this->didDiscover        = false;
@@ -424,7 +476,7 @@ class RouteCollection implements RouteCollectionInterface
                 continue;
             }
 
-            include_once $file;
+            include $file;
         }
 
         $this->didDiscover = true;
@@ -530,29 +582,97 @@ class RouteCollection implements RouteCollectionInterface
      */
     public function getRegisteredControllers(?string $verb = '*'): array
     {
-        $controllers = [];
+        $verb = strtoupper((string) ($verb ?? '*'));
 
         if ($verb === '*') {
-            foreach ($this->defaultHTTPMethods as $tmpVerb) {
-                foreach ($this->routes[$tmpVerb] as $route) {
-                    $controller = $this->getControllerName($route['handler']);
-                    if ($controller !== null) {
-                        $controllers[] = $controller;
-                    }
-                }
-            }
-        } else {
-            $routes = $this->getRoutes($verb);
+            return $this->getDefinedControllers();
+        }
 
-            foreach ($routes as $handler) {
-                $controller = $this->getControllerName($handler);
-                if ($controller !== null) {
-                    $controllers[] = $controller;
-                }
+        $controllers = [];
+        $routes      = $this->getRoutes($verb);
+
+        foreach ($routes as $handler) {
+            $controller = $this->getControllerName($handler);
+            if ($controller !== null) {
+                $controllers[] = $controller;
             }
         }
 
-        return array_unique($controllers);
+        return array_values(array_unique($controllers));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getDefinedControllers(): array
+    {
+        $this->discoverRoutes();
+        $this->collectEnvironmentCallbacks();
+
+        if ($this->definedControllers !== null) {
+            return $this->definedControllers;
+        }
+
+        $controllers = [];
+
+        foreach ($this->definedHandlers as $handler) {
+            $controller = $this->getControllerName($handler);
+            if ($controller !== null) {
+                $controllers[$controller] = true;
+            }
+        }
+
+        return $this->definedControllers = array_keys($controllers);
+    }
+
+    /**
+     * Exécute les callbacks des autres environnements pour tracer leurs contrôleurs.
+     */
+    private function collectEnvironmentCallbacks(): void
+    {
+        if (
+            $this->collectingEnvironment
+            || $this->environmentCallbacks === []
+            || ! $this->shouldAutoRoute()
+        ) {
+            return;
+        }
+
+        while (($key = array_key_first($this->environmentCallbacks)) !== null) {
+            $pending       = $this->environmentCallbacks;
+            $handlersCount = count($this->definedHandlers);
+
+            [$callback, $group, $options, $namespace] = $pending[$key];
+
+            $settings = [];
+
+            foreach (self::ENVIRONMENT_SETTINGS as $property) {
+                $settings[$property] = $this->{$property};
+            }
+
+            $this->collectingEnvironment = true;
+            $this->group                 = $group;
+            $this->currentOptions        = $options;
+            $this->defaultNamespace      = $namespace;
+
+            try {
+                $callback($this);
+            } catch (Throwable $e) {
+                $this->environmentCallbacks = $pending;
+                $this->definedHandlers      = array_slice($this->definedHandlers, 0, $handlersCount);
+                $this->definedControllers   = null;
+
+                throw $e;
+            } finally {
+                $this->collectingEnvironment = false;
+
+                foreach ($settings as $property => $value) {
+                    $this->{$property} = $value;
+                }
+            }
+
+            unset($this->environmentCallbacks[$key]);
+        }
     }
 
     /**
@@ -604,7 +724,7 @@ class RouteCollection implements RouteCollectionInterface
     {
         $options = $this->loadRoutesOptions($verb);
 
-        return $from ? $options[$from] ?? [] : $options;
+        return ((string) $from !== '') ? ($options[$from] ?? []) : $options;
     }
 
     /**
@@ -736,7 +856,7 @@ class RouteCollection implements RouteCollectionInterface
         // Pour enregistrer une route, nous allons définir un indicateur afin que notre routeur
         // donc il verra le nom du groupe.
         // Si le nom du groupe est vide, nous continuons à utiliser le nom du groupe précédemment construit.
-        $this->group = $name !== '' && $name !== '0' ? trim($oldGroup . '/' . $name, '/') : $oldGroup;
+        $this->group = $name !== '' ? trim($oldGroup . '/' . $name, '/') : $oldGroup;
 
         $callback = array_pop($params);
 
@@ -1027,7 +1147,7 @@ class RouteCollection implements RouteCollectionInterface
      */
     public function match(array $verbs = [], string $from = '', $to = '', ?array $options = null): self
     {
-        if ($from === '' || empty($to)) {
+        if ($from === '' || in_array($to, ['', []], true)) {
             throw new InvalidArgumentException('Vous devez fournir les paramètres : $from, $to.');
         }
 
@@ -1125,6 +1245,18 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
+     * Spécifie une route qui n'est disponible que pour les requêtes QUERY.
+     *
+     * @param array|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     */
+    public function query(string $from, $to, ?array $options = null): self
+    {
+        $this->create(Method::QUERY, $from, $to, $options);
+
+        return $this;
+    }
+
+    /**
      * Spécifie une route qui n'est disponible que pour les requêtes GET et POST.
      *
      * @param array|(Closure(mixed...): (ResponseInterface|string|void))|string $to
@@ -1170,8 +1302,19 @@ class RouteCollection implements RouteCollectionInterface
      */
     public function environment(string $env, Closure $callback): self
     {
+        if ($this->collectingEnvironment) {
+            return $this;
+        }
+
         if (environment($env)) {
             $callback($this);
+        } else {
+            $this->environmentCallbacks[] = [
+                $callback,
+                $this->group,
+                $this->currentOptions,
+                $this->defaultNamespace,
+            ];
         }
 
         return $this;
@@ -1326,13 +1469,13 @@ class RouteCollection implements RouteCollectionInterface
             // ou peut-être que $placeholder n'est pas un espace réservé, mais une regex.
             $pattern = $this->placeholders[$placeholderName] ?? $placeholder;
 
-            if (! preg_match('#^' . $pattern . '$#u', (string) $params[$index])) {
+            if (preg_match('#^' . $pattern . '$#u', (string) $params[$index]) !== 1) {
                 throw RouterException::invalidParameterType();
             }
 
             // Assurez-vous que le paramètre que nous insérons correspond au type de paramètre attendu.
             $pos  = strpos($from, $placeholder);
-            $from = substr_replace($from, $params[$index], $pos, strlen($placeholder));
+            $from = substr_replace($from, (string) $params[$index], $pos, strlen($placeholder));
         }
 
         $from = '/' . ltrim($this->replaceLocale($from, $locale), '/');
@@ -1396,27 +1539,48 @@ class RouteCollection implements RouteCollectionInterface
             $to = $this->processArrayCallableSyntax($from, $to);
         }
 
+        // Fusionner les middlewares du groupe et de la route avant array_merge()
+        $currentMiddlewares = array_merge(
+            (array) ($this->currentOptions['middlewares'] ?? []),
+            (array) ($this->currentOptions['middleware'] ?? [])
+        );
+        $routeMiddlewares = array_merge(
+            (array) ($options['middlewares'] ?? []),
+            (array) ($options['middleware'] ?? [])
+        );
+
         $options = array_merge($this->currentOptions ?? [], $options ?? []);
 
-        if (isset($options['middleware'])) {
-            $options['middleware'] = (array) $options['middleware'];
-
-            if (! isset($options['middlewares'])) {
-                $options['middlewares'] = $options['middleware'];
-            } else {
-                $options['middlewares'] = array_merge($options['middlewares'], $options['middleware']);
-            }
-
-            unset($options['middleware']);
-        }
-
-        if (isset($options['middlewares'])) {
-            $options['middlewares'] = array_unique($options['middlewares']);
+        unset($options['middleware']);
+        if ($currentMiddlewares !== [] || $routeMiddlewares !== []) {
+            $options['middlewares'] = array_values(array_unique(array_merge($currentMiddlewares, $routeMiddlewares)));
         }
 
         if (is_string($to) && isset($options['controller'])) {
             $to = str_replace($options['controller'] . '::', '', $to);
             $to = str_replace($this->defaultNamespace, '', $options['controller']) . '::' . $to;
+        }
+
+        // S'il ne s'agit pas d'une redirection, normaliser l'espace de noms avant les filtres hostname/subdomain/environnement
+        if (! isset($options['redirect']) && is_string($to)) {
+            // Si aucun espace de noms n'est trouvé, ajouter l'espace de noms par défaut
+            if (! str_contains($to, '\\') || (strpos($to, '\\') > 0 && ! class_exists(explode('::', $to)[0]))) {
+                $namespace = $options['namespace'] ?? $this->defaultNamespace;
+                $to        = trim($namespace, '\\') . '\\' . $to;
+            }
+            // Assurez-vous toujours que nous échappons à notre espace de noms afin de ne pas pointer vers
+            // \BlitzPHP\Routes\Controller::method.
+            $to = '\\' . ltrim($to, '\\');
+        }
+
+        // Tracer le gestionnaire avant que les vérifications hostname/subdomain/environnement/collision ne l'ignorent
+        if (! isset($options['redirect'])) {
+            $this->definedHandlers[]  = $to;
+            $this->definedControllers = null;
+        }
+
+        if ($this->collectingEnvironment) {
+            return;
         }
 
         // Détection de priorité de routage
@@ -1429,7 +1593,7 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         // Limitation du nom d'hôte ?
-        if (! empty($options['hostname'])) {
+        if (! in_array($options['hostname'] ?? '', ['', '0', []], true)) {
             // @todo déterminer s'il existe un moyen de mettre les hôtes sur liste blanche ?
             if (! $this->checkHostname($options['hostname'])) {
                 return;
@@ -1439,7 +1603,7 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         // Limitation du nom sous-domaine ?
-        elseif (! empty($options['subdomain'])) {
+        elseif (! in_array($options['subdomain'] ?? '', ['', '0', []], true)) {
             // Si nous ne correspondons pas au sous-domaine actuel, alors
             // nous n'avons pas besoin d'ajouter la route.
             if (! $this->checkSubdomains($options['subdomain'])) {
@@ -1470,20 +1634,10 @@ class RouteCollection implements RouteCollectionInterface
 
         // Remplacez nos espaces réservés de regex par la chose réelle
         // pour que le routeur n'ait pas besoin de savoir quoi que ce soit.
-        foreach (($this->placeholders + ($options['where'] ?? [])) as $tag => $pattern) {
-            $routeKey = str_ireplace(':' . $tag, $pattern, $routeKey);
-        }
-
-        // S'il s'agit d'une redirection, aucun traitement
-        if (! isset($options['redirect']) && is_string($to)) {
-            // Si aucun espace de noms n'est trouvé, ajouter l'espace de noms par défaut
-            if (! str_contains($to, '\\') || (strpos($to, '\\') > 0 && ! class_exists(explode('::', $to)[0]))) {
-                $namespace = $options['namespace'] ?? $this->defaultNamespace;
-                $to        = trim($namespace, '\\') . '\\' . $to;
+        if (str_contains($routeKey, ':')) {
+            foreach (($this->placeholders + ($options['where'] ?? [])) as $tag => $pattern) {
+                $routeKey = str_ireplace(':' . $tag, $pattern, $routeKey);
             }
-            // Assurez-vous toujours que nous échappons à notre espace de noms afin de ne pas pointer vers
-            // \BlitzPHP\Routes\Controller::method.
-            $to = '\\' . ltrim($to, '\\');
         }
 
         $name = $this->formatRouteName($options['as'] ?? $options['name'] ?? $routeKey);
@@ -1548,7 +1702,11 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         if ($this->currentSubdomain === null) {
-            $this->currentSubdomain = $this->determineCurrentSubdomain();
+            if (! function_exists('parse_subdomain')) {
+                helper('url');
+            }
+
+            $this->currentSubdomain = parse_subdomain($this->httpHost);
         }
 
         if (! is_array($subdomains)) {
@@ -1557,55 +1715,11 @@ class RouteCollection implements RouteCollectionInterface
 
         // Les routes peuvent être limitées à n'importe quel sous-domaine. Dans ce cas, cependant,
         // il nécessite la présence d'un sous-domaine.
-        if (! empty($this->currentSubdomain) && in_array('*', $subdomains, true)) {
+        if ($this->currentSubdomain !== '' && in_array('*', $subdomains, true)) {
             return true;
         }
 
         return in_array($this->currentSubdomain, $subdomains, true);
-    }
-
-    /**
-     * Examine le HTTP_HOST pour obtenir une meilleure correspondance pour le sous-domaine. Ce
-     * ne sera pas parfait, mais devrait répondre à nos besoins.
-     *
-     * Ce n'est surtout pas parfait puisqu'il est possible d'enregistrer un domaine
-     * avec un point (.) dans le cadre du nom de domaine.
-     *
-     * @return mixed
-     */
-    private function determineCurrentSubdomain()
-    {
-        // Nous devons nous assurer qu'un schéma existe
-        // sur l'URL sinon parse_url sera mal interprété
-        // 'hôte' comme 'chemin'.
-        $url = $this->httpHost;
-        if (! str_starts_with($url, 'http')) {
-            $url = 'http://' . $url;
-        }
-
-        $parsedUrl = parse_url($url);
-
-        $host = explode('.', $parsedUrl['host']);
-
-        if ($host[0] === 'www') {
-            unset($host[0]);
-        }
-
-        // Débarrassez-vous de tous les domaines, qui seront les derniers
-        unset($host[count($host) - 1]);
-
-        // Compte pour les domaines .co.uk, .co.nz, etc.
-        if (end($host) === 'co') {
-            $host = array_slice($host, 0, -1);
-        }
-
-        // S'il ne nous reste qu'une partie, alors nous n'avons pas de sous-domaine.
-        if (count($host) === 1) {
-            // Définissez-le sur false pour ne pas revenir ici.
-            return false;
-        }
-
-        return array_shift($host);
     }
 
     /**
@@ -1623,6 +1737,18 @@ class RouteCollection implements RouteCollectionInterface
      */
     private function getControllerName(Closure|string $handler): ?string
     {
+        // Méthode nommée passée en closure, comme `$controller->index(...)`
+        if ($handler instanceof Closure) {
+            $reflection = new ReflectionFunction($handler);
+            if ($reflection->isAnonymous()) {
+                return null;
+            }
+
+            $class = $reflection->getClosureCalledClass();
+
+            return $class instanceof ReflectionClass ? '\\' . $class->getName() : null;
+        }
+
         if (! is_string($handler)) {
             return null;
         }
@@ -1649,7 +1775,7 @@ class RouteCollection implements RouteCollectionInterface
         return $params;
     }
 
-    private function processArrayCallableSyntax(string $from, array $to): string
+    private function processArrayCallableSyntax(string $from, array $to): array|string
     {
         // [classname, method]
         // eg, [Home::class, 'index']
@@ -1687,11 +1813,11 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         // Vérifier les paramètres régionaux non valides
-        if ($locale !== null && ! in_array($locale, config('app.supported_locales'), true)) {
+        if ((string) $locale !== '' && ! in_array($locale, config('app.supported_locales'), true)) {
             $locale = null;
         }
 
-        if ($locale === null) {
+        if ((string) $locale === '') {
             $locale = service('request')->getLocale();
         }
 

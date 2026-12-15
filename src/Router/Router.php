@@ -39,6 +39,7 @@ class Router implements RouterInterface
     public const HTTP_METHODS = [
         Method::GET,
         Method::HEAD,
+        Method::QUERY,
         Method::POST,
         Method::PATCH,
         Method::PUT,
@@ -142,8 +143,9 @@ class Router implements RouterInterface
         $this->translateURIDashes = $this->collection->shouldTranslateURIDashes();
 
         if ($this->collection->shouldAutoRoute()) {
+            $collection       = $this->collection;
             $this->autoRouter = new AutoRouter(
-                $this->collection->getRegisteredControllers('*'),
+                static fn (): array => $collection->getRegisteredControllers('*'),
                 $this->collection->getDefaultNamespace(),
                 $this->collection->getDefaultController(),
                 $this->collection->getDefaultMethod(),
@@ -245,7 +247,9 @@ class Router implements RouterInterface
      */
     public function methodName(): string
     {
-        return str_replace('-', '_', $this->method);
+        return $this->translateURIDashes
+            ? str_replace('-', '_', $this->method)
+            : $this->method;
     }
 
     /**
@@ -386,21 +390,7 @@ class Router implements RouterInterface
 
             // Est-ce que RegEx correspond ?
             if (preg_match('#^' . $routeKey . '$#u', $uri, $matches)) {
-                // Cette route est-elle censée rediriger vers une autre ?
-                if ($this->collection->isRedirect($routeKey)) {
-                    // remplacement des groupes de routes correspondants par des références : post/([0-9]+) -> post/$1
-                    $redirectTo = preg_replace_callback('/(\([^\(]+\))/', static function (): string {
-                        static $i = 1;
-
-                        return '$' . $i++;
-                    }, is_array($handler) ? key($handler) : $handler);
-
-                    throw new RedirectException(
-                        preg_replace('#\A' . $routeKey . '\z#u', $redirectTo, $uri),
-                        $this->collection->getRedirectCode($routeKey),
-                    );
-                }
-                // Stocke nos paramètres régionaux afin que l'objet CodeIgniter puisse l'affecter à la requête.
+                // Stocke nos paramètres régionaux afin que l'objet Dispatcher puisse l'affecter à la requête.
                 if (str_contains($matchedKey, '{locale}')) {
                     preg_match(
                         '#^' . str_replace('{locale}', '(?<locale>[^/]+)', $matchedKey) . '$#u',
@@ -417,6 +407,25 @@ class Router implements RouterInterface
 
                     $this->detectedLocale = $matched['locale'];
                     unset($matched);
+                }
+
+                // Cette route est-elle censée rediriger vers une autre ?
+                if ($this->collection->isRedirect($matchedKey)) {
+                    // remplacement des groupes de routes correspondants par des références : post/([0-9]+) -> post/$1
+                    $redirectTo = preg_replace_callback('/(\([^\(]+\))/', static function (): string {
+                        static $i = 1;
+
+                        return '$' . $i++;
+                    }, is_array($handler) ? key($handler) : $handler);
+
+                    if (str_contains($matchedKey, '{locale}')) {
+                        $redirectTo = str_replace('{locale}', $this->detectedLocale, $redirectTo);
+                    }
+
+                    throw new RedirectException(
+                        preg_replace('#\A' . $routeKey . '\z#u', $redirectTo, $uri),
+                        $this->collection->getRedirectCode($matchedKey),
+                    );
                 }
 
                 // Utilisons-nous Closures ? Si tel est le cas, nous devons collecter les paramètres dans un tableau
@@ -458,7 +467,7 @@ class Router implements RouterInterface
 
                     if (config('routing.multiple_segments_one_param') === false) {
                         // Utilisation de back-references
-                        $segments = explode('/', preg_replace('#^' . $routeKey . '$#u', $handler, $uri));
+                        $segments = explode('/', preg_replace('#\A' . $routeKey . '\z#u', $handler, $uri));
                     } else {
                         if (str_contains($methodAndParams, '/')) {
                             [$method, $handlerParams] = explode('/', $methodAndParams, 2);
@@ -490,11 +499,13 @@ class Router implements RouterInterface
     }
 
     /**
-     * Replace string `$n` with `$matches[n]` value.
+     * Remplace les références `$n` par la valeur `$matches[n]`.
+     *
+     * @param list<string> $matches
      */
     private function replaceBackReferences(string $input, array $matches): string
     {
-        $pattern = '/\$([1-' . count($matches) . '])/u';
+        $pattern = '/\$(0|[1-9][0-9]*)/u';
 
         return preg_replace_callback(
             $pattern,
@@ -532,13 +543,13 @@ class Router implements RouterInterface
             return;
         }
 
-        [$controller, $method] = array_pad(explode('::', $segments[0]), 2, null);
+        [$controller, $method] = explode('::', $segments[0], 2) + [null, null];
 
         $this->setController($controller);
 
         // $this->method contient déjà le nom de la méthode par défaut,
         // donc ne l'écrasez pas avec le vide.
-        if (! empty($method)) {
+        if ($method !== null && $method !== '') {
             $this->setMethod($method);
         }
 

@@ -90,6 +90,16 @@ return [
     'use_supported_locales_only' => false,
 
     /**
+     * Valeurs d'exemple pour la commande ``klinge route:list``, indexées par le nom
+     * du placeholder sans l'enveloppe ``(:...)``. Chaque valeur doit correspondre à
+     * l'expression régulière du placeholder et remplace l'exemple intégré ou généré
+     * automatiquement pour ce placeholder.
+     *
+     * @var array<string, string>
+     */
+    'placeholder_samples' => [],
+
+    /**
      * Carte des segments URI et des namespace. Pour l'Auto Routing.
      *
      * La clé est le premier segment URI. La valeur est le namespace de contrôleur.

@@ -42,6 +42,7 @@ use InvalidArgumentException;
  * @method $this prefix(string $prefix)
  * @method $this priority(int $priority)
  * @method void  put(string $from, array|callable|string $to, array $options = [])     Enregistre une route qui ne sera disponible que pour les requêtes PUT.
+ * @method void  query(string $from, array|callable|string $to, array $options = [])   Enregistre une route qui ne sera disponible que pour les requêtes QUERY.
  * @method $this redirect(string $from, string $to, int $status = 302)                 Ajoute une redirection temporaire d'une route à une autre.
  * @method $this set404Override($callable = null)                                      Définit la classe/méthode qui doit être appelée si le routage ne trouver pas une correspondance.
  * @method $this setAutoRoute(bool $value)                                             Si TRUE, le système tentera de faire correspondre l'URI avec Contrôleurs en faisant correspondre chaque segment avec des dossiers/fichiers dans CONTROLLER_PATH, lorsqu'aucune correspondance n'a été trouvée pour les routes définies.
@@ -66,7 +67,7 @@ final class RouteBuilder
      * Les méthodes à transmettre dynamiquement au routeur.
      */
     private array $passthru = [
-        'add', 'cli', 'delete', 'get', 'head', 'options', 'post', 'put', 'patch',
+        'add', 'cli', 'delete', 'get', 'head', 'options', 'post', 'put', 'patch', 'query',
     ];
 
     /**
@@ -206,7 +207,8 @@ final class RouteBuilder
 
         $prefix = $options['prefix'] ?? $this->attributes['prefix'] ?? '';
         unset($this->attributes['prefix'], $options['prefix']);
-        $attributes = array_merge($this->attributes, $options);
+        $attributes       = array_merge($this->attributes, $options);
+        $this->attributes = [];
 
         $this->collection->group($prefix, $attributes, fn () => $callback($this));
     }
@@ -221,7 +223,10 @@ final class RouteBuilder
      */
     public function match(array $verbs = [], string $from = '', $to = '', array $options = []): void
     {
-        $this->collection->match($verbs, $from, $to, $this->attributes + $options);
+        $attributes       = $this->attributes + $options;
+        $this->attributes = [];
+
+        $this->collection->match($verbs, $from, $to, $attributes);
     }
 
     /**
@@ -301,7 +306,10 @@ final class RouteBuilder
      */
     public function map(array $routes = [], array $options = []): void
     {
-        $this->collection->map($routes, $this->attributes + $options);
+        $attributes       = $this->attributes + $options;
+        $this->attributes = [];
+
+        $this->collection->map($routes, $attributes);
     }
 
     /**
@@ -310,7 +318,10 @@ final class RouteBuilder
      */
     public function view(string $from, string $view, array $options = []): void
     {
-        $this->collection->view($from, $view, $this->attributes + $options);
+        $attributes       = $this->attributes + $options;
+        $this->attributes = [];
+
+        $this->collection->view($from, $view, $attributes);
     }
 
     /**

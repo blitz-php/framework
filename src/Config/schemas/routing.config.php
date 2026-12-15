@@ -24,4 +24,5 @@ return Expect::structure([
     'multiple_segments_one_param' => Expect::bool(false),
     'use_supported_locales_only'  => Expect::bool(false),
     'module_routes'               => Expect::array()->default([]),
+    'placeholder_samples'         => Expect::arrayOf('string', 'string')->default([]),
 ])->otherItems();

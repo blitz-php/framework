@@ -16,6 +16,7 @@ use BlitzPHP\Exceptions\MethodNotFoundException;
 use BlitzPHP\Exceptions\PageNotFoundException;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\String\Text;
+use Closure;
 use ReflectionClass;
 use ReflectionException;
 
@@ -106,14 +107,14 @@ final class AutoRouter implements AutoRouterInterface
     /**
      * Constructeur
      *
-     * @param list<class-string> $protectedControllers Liste des contrôleurs enregistrés pour le verbe CLI qui ne doivent pas être accessibles sur le Web.
-     * @param string             $namespace            Espace de noms par défaut pour les contrôleurs.
-     * @param string             $defaultController    Nom du controleur par defaut.
-     * @param string             $defaultMethod        Nom de la methode par defaut.
-     * @param bool               $translateURIDashes   Indique si les tirets dans les URI doivent être convertis en traits de soulignement lors de la détermination des noms de méthode.
+     * @param (Closure(): list<string>)|list<class-string> $protectedControllers Liste des contrôleurs enregistrés qui ne doivent pas être accessibles via l'AutoRouter.
+     * @param string                                      $namespace            Espace de noms par défaut pour les contrôleurs.
+     * @param string                                      $defaultController    Nom du controleur par defaut.
+     * @param string                                      $defaultMethod        Nom de la methode par defaut.
+     * @param bool                                        $translateURIDashes   Indique si les tirets dans les URI doivent être convertis en traits de soulignement lors de la détermination des noms de méthode.
      */
     public function __construct(
-        private readonly array $protectedControllers,
+        private readonly array|Closure $protectedControllers,
         string $namespace,
         private readonly string $defaultController,
         private readonly string $defaultMethod,
@@ -394,6 +395,12 @@ final class AutoRouter implements AutoRouterInterface
             throw new MethodNotFoundException();
         }
 
+        foreach ($refParams as $param) {
+            if ($param->isVariadic()) {
+                return;
+            }
+        }
+
         if (count($refParams) < count($this->params)) {
             throw new PageNotFoundException(
                 'Le nombre de param dans l\'URI est supérieur aux paramètres de la méthode du contrôleur.'
@@ -560,15 +567,29 @@ final class AutoRouter implements AutoRouterInterface
 
     private function protectDefinedRoutes(): void
     {
-        $controller = strtolower($this->controller);
+        $controller           = strtolower(ltrim($this->controller, '\\'));
+        $className            = null;
+        $protectedControllers = $this->protectedControllers instanceof Closure
+            ? ($this->protectedControllers)()
+            : $this->protectedControllers;
 
-        foreach ($this->protectedControllers as $controllerInRoutes) {
-            $routeLowerCase = strtolower($controllerInRoutes);
+        foreach ($protectedControllers as $controllerInRoutes) {
+            $name = ltrim($controllerInRoutes, '\\');
 
-            if ($routeLowerCase === $controller) {
+            if (strtolower($name) === $controller) {
                 throw new PageNotFoundException(
                     'Impossible d\'accéder à un contrôleur définie dans les routes. Contrôleur : ' . $controllerInRoutes,
                 );
+            }
+
+            if (class_exists($name, false)) {
+                $className ??= strtolower((new ReflectionClass($this->controller))->getName());
+
+                if (strtolower((new ReflectionClass($name))->getName()) === $className) {
+                    throw new PageNotFoundException(
+                        'Impossible d\'accéder à un contrôleur définie dans les routes. Contrôleur : ' . $controllerInRoutes,
+                    );
+                }
             }
         }
     }
