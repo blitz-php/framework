@@ -1445,3 +1445,13 @@ if (! function_exists('pipeline')) {
         return $pipeline;
     }
 }
+
+if (! function_exists('is_down_for_maintenance')) {
+    /**
+     * Indique si l'application est actuellement en mode maintenance.
+     */
+    function is_down_for_maintenance(): bool
+    {
+        return service('maintenance')->active();
+    }
+}

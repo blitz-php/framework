@@ -174,6 +174,7 @@ class About extends Command
             'Version de PHP'        => PHP_VERSION,
             'Environnement'         => $config->environment,
             'Mode debug'            => static::format((bool) config('app.debug'), console: $formatDebugStatus),
+            'Mode maintenance'      => static::format(is_down_for_maintenance(), console: $formatDebugStatus),
             'URL'                   => (string) Text::of($config->baseURL)->replace(['http://', 'https://'], ''),
             'Fuseau horaire'        => $config->timezone,
             'Locale'                => $config->locale,

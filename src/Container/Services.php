@@ -44,6 +44,7 @@ use BlitzPHP\Http\Uri;
 use BlitzPHP\Http\UrlGenerator;
 use BlitzPHP\Lock\LockManager;
 use BlitzPHP\Mail\Mail;
+use BlitzPHP\Maintenance\MaintenanceManager;
 use BlitzPHP\Pipeline\Pipeline;
 use BlitzPHP\RateLimiter\Throttler;
 use BlitzPHP\Router\RouteCollection;
@@ -313,6 +314,22 @@ class Services extends BaseServices
         }
 
         return new Mail($config, static::get('event'));
+    }
+
+    /**
+     * Gestionnaire du mode maintenance.
+     */
+    public static function maintenance(?array $config = null, bool $shared = true): MaintenanceManager
+    {
+        if ($shared) {
+            return static::sharedInstance('maintenance', $config);
+        }
+
+        if ($config === null || $config === []) {
+            $config = (array) static::get('config')->get('maintenance');
+        }
+
+        return new MaintenanceManager($config);
     }
 
     /**

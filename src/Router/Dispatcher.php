@@ -33,6 +33,7 @@ use BlitzPHP\Http\Request;
 use BlitzPHP\Http\Response;
 use BlitzPHP\Http\Uri;
 use BlitzPHP\Initializer\Boot;
+use BlitzPHP\Middlewares\PreventRequestsDuringMaintenance;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\String\Text;
 use BlitzPHP\Validation\DataValidation;
@@ -709,6 +710,7 @@ class Dispatcher
         $this->middleware = new MiddlewareQueue($this->container, [], $this->request, $this->response);
 
         $this->middleware->append($this->spoofRequestMethod());
+        $this->middleware->append(new PreventRequestsDuringMaintenance());
         $this->middleware->register(/** @scrutinizer ignore-type */ config('middlewares'));
     }
 
