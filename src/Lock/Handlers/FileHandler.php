@@ -73,7 +73,7 @@ class FileHandler extends BaseHandler
             @mkdir($dir, 0777, true);
         }
 
-        $handle = @fopen($file, 'c+');
+        $handle = @fopen($file, 'c+b');
 
         if ($handle === false) {
             return false;
@@ -114,7 +114,7 @@ class FileHandler extends BaseHandler
             return false;
         }
 
-        $handle = @fopen($file, 'r+');
+        $handle = @fopen($file, 'r+b');
 
         if ($handle === false) {
             return false;
@@ -160,7 +160,7 @@ class FileHandler extends BaseHandler
             return true;
         }
 
-        $handle = @fopen($file, 'r+');
+        $handle = @fopen($file, 'r+b');
 
         if ($handle !== false) {
             try {
@@ -189,7 +189,7 @@ class FileHandler extends BaseHandler
             return false;
         }
 
-        $handle = @fopen($file, 'r+');
+        $handle = @fopen($file, 'r+b');
 
         if ($handle === false) {
             return false;
@@ -239,7 +239,7 @@ class FileHandler extends BaseHandler
             return null;
         }
 
-        $handle = @fopen($file, 'r');
+        $handle = @fopen($file, 'rb');
 
         if ($handle === false) {
             return null;

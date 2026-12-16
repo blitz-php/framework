@@ -131,7 +131,7 @@ class ConfigPublish extends Command
                 "Clé(s) introuvable(s) dans '%s' : %s. Clés disponibles : %s.",
                 $name,
                 implode(', ', $unknownKeys),
-                implode(', ', $availableKeys)
+                implode(', ', $availableKeys),
             );
 
             if (! $this->option('skip-on-missing')) {
@@ -157,7 +157,7 @@ class ConfigPublish extends Command
         $this->badge()->successFull(sprintf(
             "Fichier de configuration '%s' publié (clés : %s).",
             $name,
-            implode(', ', $validKeys)
+            implode(', ', $validKeys),
         ));
 
         return true;
@@ -194,14 +194,14 @@ class ConfigPublish extends Command
         $headerComment = '';
         $entries       = [];
 
-        $inReturn          = false;
-        $arrayDepth        = 0;
-        $braceDepth        = 0;
-        $entryStartOffset  = null;
-        $currentKey        = null;
-        $prevSigTokens     = [];
-        $collectingStmt    = null; // 'declare' | 'use' | null
-        $stmtBuffer        = '';
+        $inReturn         = false;
+        $arrayDepth       = 0;
+        $braceDepth       = 0;
+        $entryStartOffset = null;
+        $currentKey       = null;
+        $prevSigTokens    = [];
+        $collectingStmt   = null; // 'declare' | 'use' | null
+        $stmtBuffer       = '';
 
         for ($i = 0; $i < $count; $i++) {
             $token = $tokens[$i];
@@ -225,6 +225,7 @@ class ConfigPublish extends Command
                         $collectingStmt = null;
                         $stmtBuffer     = '';
                     }
+
                     continue;
                 }
 
@@ -238,15 +239,18 @@ class ConfigPublish extends Command
                     if ($id === T_DECLARE) {
                         $collectingStmt = 'declare';
                         $stmtBuffer     = $text;
+
                         continue;
                     }
                     if ($id === T_USE) {
                         $collectingStmt = 'use';
                         $stmtBuffer     = $text;
+
                         continue;
                     }
                     if ($id === T_COMMENT || $id === T_DOC_COMMENT) {
                         $headerComment .= ($headerComment !== '' ? "\n\n" : '') . trim($text);
+
                         continue;
                     }
                     if ($id === T_RETURN) {
@@ -257,11 +261,13 @@ class ConfigPublish extends Command
 
                             if ($nextId === T_WHITESPACE || $nextId === T_COMMENT || $nextId === T_DOC_COMMENT) {
                                 $offset += strlen($nextText);
+
                                 continue;
                             }
 
                             if ($nextId === T_ARRAY) {
                                 $offset += strlen($nextText);
+
                                 continue;
                             }
 
@@ -276,6 +282,7 @@ class ConfigPublish extends Command
                         }
                     }
                 }
+
                 continue;
             }
 
@@ -304,6 +311,7 @@ class ConfigPublish extends Command
                     $currentKey           = null;
                     $entryStartOffset     = $offset;
                     $prevSigTokens        = [];
+
                     continue;
                 }
             }
@@ -325,11 +333,12 @@ class ConfigPublish extends Command
      * Reconstruit un fichier PHP de configuration ne contenant que les clés sélectionnées.
      *
      * @param array{declares: list<string>, uses: list<array{statement: string, symbols: list<string>}>, headerComment: string, entries: array<string, string>} $parsed
-     * @param list<string> $keys
+     * @param list<string>                                                                                                                                      $keys
      */
     protected function buildReducedConfig(array $parsed, array $keys): string
     {
         $selectedEntries = [];
+
         foreach ($keys as $key) {
             if (isset($parsed['entries'][$key])) {
                 $selectedEntries[] = trim($parsed['entries'][$key], "\r\n");
@@ -339,6 +348,7 @@ class ConfigPublish extends Command
         $body = implode("\n\n", $selectedEntries);
 
         $usedStatements = [];
+
         foreach ($parsed['uses'] as $use) {
             foreach ($use['symbols'] as $symbol) {
                 if (preg_match('/\b' . preg_quote($symbol, '/') . '\b/', $body) === 1) {
@@ -383,6 +393,7 @@ class ConfigPublish extends Command
         }
 
         $symbols = [];
+
         foreach ($items as $item) {
             $item = trim($item);
             if ($item === '') {
@@ -392,7 +403,7 @@ class ConfigPublish extends Command
             if (preg_match('/\bas\s+([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)$/i', $item, $m) === 1) {
                 $symbols[] = $m[1];
             } else {
-                $segments = explode('\\', $item);
+                $segments  = explode('\\', $item);
                 $symbols[] = trim((string) end($segments));
             }
         }

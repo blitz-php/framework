@@ -75,7 +75,7 @@ class Publish extends Command
 
             return true;
         }
-        
+
         $this->fail(lang('Publisher.publishFailure', [
             $publisher::class,
             $publisher->getDestination(),

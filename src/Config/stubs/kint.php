@@ -1,5 +1,8 @@
 <?php
 
+use Kint\Renderer\Rich\TabPluginInterface;
+use Kint\Renderer\Rich\ValuePluginInterface;
+
 /**
  * ------------------------------------------------- -------------------------
  * Configuration de Kint PHP
@@ -74,12 +77,12 @@ return [
     'rich_folder' => false,
 
     /**
-     * @var array<string, class-string<Kint\Renderer\Rich\ValuePluginInterface>>|null
+     * @var array<string, class-string<ValuePluginInterface>>|null
      */
     'rich_value_plugins' => [],
 
     /**
-     * @var array<string, class-string<Kint\Renderer\Rich\TabPluginInterface>>|null
+     * @var array<string, class-string<TabPluginInterface>>|null
      */
     'rich_tab_plugins' => [],
 

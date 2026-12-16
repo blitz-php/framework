@@ -44,6 +44,7 @@ class RouteCollection implements RouteCollectionInterface
         'useSupportedLocalesOnly',
         'HTTPVerb',
     ];
+
     /**
      * L'espace de noms à ajouter à tous les contrôleurs.
      * Par défaut, les espaces de noms globaux (\)
@@ -261,7 +262,7 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * URI de la route de vérification de santé enregistrée automatiquement.
      */
-    protected string|false|null $healthRoute = '/up';
+    protected false|string|null $healthRoute = '/up';
 
     /**
      * Le nom d'hôte actuel de $_SERVER['HTTP_HOST']
@@ -340,7 +341,7 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Définit la route de vérification de santé enregistrée par le routeur.
      */
-    public function setHealthRoute(string|false|null $route): self
+    public function setHealthRoute(false|string|null $route): self
     {
         $this->healthRoute = $route;
 
@@ -350,7 +351,7 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Retourne la route de vérification de santé configurée.
      */
-    public function getHealthRoute(): string|false|null
+    public function getHealthRoute(): false|string|null
     {
         return $this->healthRoute;
     }
@@ -1605,11 +1606,11 @@ class RouteCollection implements RouteCollectionInterface
         // Fusionner les middlewares du groupe et de la route avant array_merge()
         $currentMiddlewares = array_merge(
             (array) ($this->currentOptions['middlewares'] ?? []),
-            (array) ($this->currentOptions['middleware'] ?? [])
+            (array) ($this->currentOptions['middleware'] ?? []),
         );
         $routeMiddlewares = array_merge(
             (array) ($options['middlewares'] ?? []),
-            (array) ($options['middleware'] ?? [])
+            (array) ($options['middleware'] ?? []),
         );
 
         $options = array_merge($this->currentOptions ?? [], $options ?? []);

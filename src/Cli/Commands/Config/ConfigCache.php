@@ -25,14 +25,6 @@ use Throwable;
  */
 class ConfigCache extends Command
 {
-    protected string $group       = 'Configuration';
-    protected string $service     = 'Service de configuration';
-    protected string $name        = 'config:cache';
-    protected string $description = 'Compile et met en cache les fichiers de configuration pour de meilleures performances.';
-    protected array $options      = [
-        '--strict' => ['Échoue si un fichier de configuration contient une valeur non sérialisable (ex: Closure).'],
-    ];
-
     /**
      * Fichiers présents dans `app/Config/` ne représentant pas des groupes de configuration clés/valeurs.
      */
@@ -44,6 +36,14 @@ class ConfigCache extends Command
         'registrar',
         'routes',
         'services',
+    ];
+
+    protected string $group       = 'Configuration';
+    protected string $service     = 'Service de configuration';
+    protected string $name        = 'config:cache';
+    protected string $description = 'Compile et met en cache les fichiers de configuration pour de meilleures performances.';
+    protected array $options      = [
+        '--strict' => ['Échoue si un fichier de configuration contient une valeur non sérialisable (ex: Closure).'],
     ];
 
     /**
@@ -82,11 +82,12 @@ class ConfigCache extends Command
                     if ($strict) {
                         throw new LogicException(sprintf(
                             "La clé de configuration '%s' contient une valeur non sérialisable (ex: Closure) et ne peut pas être mise en cache.",
-                            $invalidPath
+                            $invalidPath,
                         ));
                     }
 
                     $skippedGroups[$group] = $invalidPath;
+
                     continue;
                 }
 
@@ -137,7 +138,7 @@ class ConfigCache extends Command
                 $this->badge()->warningFull(sprintf(
                     "Groupe '%s' ignoré du cache (%s non sérialisable) : il sera chargé dynamiquement à l'exécution.",
                     $group,
-                    $path
+                    $path,
                 ));
             }
 
@@ -145,7 +146,7 @@ class ConfigCache extends Command
                 'Configuration mise en cache (%d groupe%s) dans "%s".',
                 count($compiled),
                 count($compiled) > 1 ? 's' : '',
-                clean_path($cachePath)
+                clean_path($cachePath),
             ));
 
             return EXIT_SUCCESS;

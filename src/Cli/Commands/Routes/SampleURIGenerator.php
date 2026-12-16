@@ -27,7 +27,6 @@ final class SampleURIGenerator
 
     private readonly RouteCollection $routes;
     private readonly PlaceholderSampleGenerator $sampleGenerator;
-    
     private array $placeholderSamples;
 
     /**

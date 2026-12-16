@@ -45,14 +45,14 @@ class FileHandler implements MaintenanceModeInterface
         file_put_contents(
             $this->path,
             json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-            LOCK_EX
+            LOCK_EX,
         );
 
         if (! empty($payload['template']) && is_string($payload['template'])) {
             file_put_contents(
                 $this->templatePath(),
                 $this->compileTemplate($payload['template']),
-                LOCK_EX
+                LOCK_EX,
             );
         }
     }

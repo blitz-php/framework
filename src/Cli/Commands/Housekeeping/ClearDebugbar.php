@@ -29,7 +29,7 @@ class ClearDebugbar extends Command
     {
         helper('filesystem');
 
-		$path = clean_path(FRAMEWORK_STORAGE_PATH . 'debugbar');
+        $path = clean_path(FRAMEWORK_STORAGE_PATH . 'debugbar');
 
         if (! delete_files(FRAMEWORK_STORAGE_PATH . 'debugbar', htdocs: true)) {
             $this->error(sprintf('Erreur lors de la suppression des fichiers de la debugbar dans "%s".', $path));
@@ -39,6 +39,6 @@ class ClearDebugbar extends Command
 
         $this->success(sprintf('Netoyage des fichiers JSON de la debugbar dans "%s".', $path));
 
-		return EXIT_SUCCESS;
+        return EXIT_SUCCESS;
     }
 }

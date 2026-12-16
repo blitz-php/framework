@@ -21,8 +21,8 @@ return Expect::structure([
         'log_trace'     => Expect::bool(false),
         'log_used_keys' => Expect::bool(false),
     ]),
-    'processors'  => Expect::listOf('string')->default(['web', 'introspection', 'hostname', 'psr'])->mergeDefaults(false),
-    'handlers'    => Expect::structure([
+    'processors' => Expect::listOf('string')->default(['web', 'introspection', 'hostname', 'psr'])->mergeDefaults(false),
+    'handlers'   => Expect::structure([
         'file' => Expect::structure([
             'active'         => Expect::bool(true)->nullable(),
             'level'          => Expect::string(on_prod() ? LogLevel::ERROR : LogLevel::DEBUG),

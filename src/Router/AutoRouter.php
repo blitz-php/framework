@@ -108,10 +108,10 @@ final class AutoRouter implements AutoRouterInterface
      * Constructeur
      *
      * @param (Closure(): list<string>)|list<class-string> $protectedControllers Liste des contrôleurs enregistrés qui ne doivent pas être accessibles via l'AutoRouter.
-     * @param string                                      $namespace            Espace de noms par défaut pour les contrôleurs.
-     * @param string                                      $defaultController    Nom du controleur par defaut.
-     * @param string                                      $defaultMethod        Nom de la methode par defaut.
-     * @param bool                                        $translateURIDashes   Indique si les tirets dans les URI doivent être convertis en traits de soulignement lors de la détermination des noms de méthode.
+     * @param string                                       $namespace            Espace de noms par défaut pour les contrôleurs.
+     * @param string                                       $defaultController    Nom du controleur par defaut.
+     * @param string                                       $defaultMethod        Nom de la methode par defaut.
+     * @param bool                                         $translateURIDashes   Indique si les tirets dans les URI doivent être convertis en traits de soulignement lors de la détermination des noms de méthode.
      */
     public function __construct(
         private readonly array|Closure $protectedControllers,

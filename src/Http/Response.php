@@ -769,7 +769,7 @@ class Response implements ResponseInterface, Stringable
     /**
      * Formate une date selon le format RFC 7231 (HTTP-date GMT).
      */
-    protected function getRfc7231(DateTimeInterface|string|int|null $time = null): string
+    protected function getRfc7231(DateTimeInterface|int|string|null $time = null): string
     {
         return $this->_getUTCDate($time)->format('D, d M Y H:i:s \G\M\T');
     }

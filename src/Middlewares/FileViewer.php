@@ -16,6 +16,7 @@ use BlitzPHP\Filesystem\Exceptions\FileNotFoundException;
 use BlitzPHP\Filesystem\FilesystemManager;
 use BlitzPHP\Http\Request;
 use BlitzPHP\Http\Response;
+use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -111,8 +112,8 @@ class FileViewer implements MiddlewareInterface
     protected function buildResponse(Request $request): ResponseInterface
     {
         if ('' === $this->path || null === $this->disk) {
-            throw new \LogicException(
-                'FileViewer::buildResponse() ne peut être appelé sans chemin et disque résolus.'
+            throw new LogicException(
+                'FileViewer::buildResponse() ne peut être appelé sans chemin et disque résolus.',
             );
         }
 
@@ -141,14 +142,12 @@ class FileViewer implements MiddlewareInterface
         if ($this->maxAge > 0) {
             $response = $response->withHeader(
                 'Cache-Control',
-                sprintf('public, max-age=%d', $this->maxAge)
+                sprintf('public, max-age=%d', $this->maxAge),
             );
         }
 
         // Anti-sniffing : empêche IE/Chrome de deviner un type différent
-        $response = $response->withHeader('X-Content-Type-Options', 'nosniff');
-
-        return $response;
+        return $response->withHeader('X-Content-Type-Options', 'nosniff');
     }
 
     /**

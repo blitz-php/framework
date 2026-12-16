@@ -51,7 +51,7 @@ class SodiumHandler extends BaseHandler
         if (! is_string($key) || strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
             throw EncryptionException::needsStarterKey();
         }
-        
+
         if ($blockSize <= 0) {
             throw EncryptionException::encryptionFailed();
         }

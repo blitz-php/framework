@@ -48,7 +48,7 @@ final class MiddlewareFinder
 
         return array_values(array_map(
             $this->formatMiddlewareName(...),
-            $this->middlewareQueue->expandNames($routeMiddlewares)
+            $this->middlewareQueue->expandNames($routeMiddlewares),
         ));
     }
 
@@ -69,7 +69,7 @@ final class MiddlewareFinder
 
         return array_values(array_map(
             $this->middlewareQueue->resolveToClassName(...),
-            $this->middlewareQueue->expandNames($routeMiddlewares)
+            $this->middlewareQueue->expandNames($routeMiddlewares),
         ));
     }
 
@@ -82,7 +82,7 @@ final class MiddlewareFinder
     {
         return array_values(array_map(
             $this->formatMiddlewareName(...),
-            $this->middlewareQueue->expandNames($this->middlewareQueue->getQueue())
+            $this->middlewareQueue->expandNames($this->middlewareQueue->getQueue()),
         ));
     }
 
@@ -95,7 +95,7 @@ final class MiddlewareFinder
     {
         return array_values(array_map(
             $this->middlewareQueue->resolveToClassName(...),
-            $this->middlewareQueue->expandNames($this->middlewareQueue->getQueue())
+            $this->middlewareQueue->expandNames($this->middlewareQueue->getQueue()),
         ));
     }
 

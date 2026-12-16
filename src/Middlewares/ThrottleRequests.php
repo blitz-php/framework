@@ -505,9 +505,9 @@ class ThrottleRequests extends BaseMiddleware implements MiddlewareInterface
         if ($cost === 'auto') {
             return match (strtoupper($request->getMethod())) {
                 'GET', 'HEAD', 'OPTIONS' => 1,
-                'POST', 'PUT', 'PATCH' => 2,
-                'DELETE' => 3,
-                default  => 1,
+                'POST', 'PUT', 'PATCH'   => 2,
+                'DELETE'                 => 3,
+                default                  => 1,
             };
         }
 

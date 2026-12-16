@@ -21,7 +21,7 @@ use SensitiveParameter;
  * Enveloppe toute implémentation d'EncrypterInterface pour fournir un fallback automatique
  * vers les clés de chiffrement précédentes lors du déchiffrement. Cela permet une rotation
  * de clé transparente sans nécessiter le re-chiffrement des données existantes.
- * 
+ *
  * @credit <a href="https://codeigniter.com">CodeIgniter4 - CodeIgniter\Encryption\KeyRotationDecorator</a>
  *
  * @property-read string|null $cipher

@@ -17,6 +17,7 @@ use BlitzPHP\Exceptions\ValidationException;
 use BlitzPHP\Http\Request;
 use BlitzPHP\Traits\Support\ForwardsCalls;
 use BlitzPHP\Utilities\Helpers;
+use BlitzPHP\Validation\Rules\AbstractRule;
 use Closure;
 use Dimtrovich\Validation\ValidatedInput;
 use ReflectionFunction;
@@ -31,6 +32,7 @@ use ReflectionParameter;
 abstract class DataValidation
 {
     use ForwardsCalls;
+
     /**
      * Source à utiliser pour avoir les données à valider.
      *
@@ -77,7 +79,7 @@ abstract class DataValidation
     /**
      * Règles de validation qui s'appliquent à la requête.
      *
-     * @return array<string, \BlitzPHP\Validation\Rules\AbstractRule|array|string>
+     * @return array<string, AbstractRule|array|string>
      */
     abstract protected function rules(): array;
 
@@ -191,7 +193,7 @@ abstract class DataValidation
      *
      * @internal
      *
-     * @param array<string|int, mixed> $params Paramètres supplémentaires transmis pour aider à la validation des données
+     * @param array<int|string, mixed> $params Paramètres supplémentaires transmis pour aider à la validation des données
      *
      * @throws AuthorizationException
      */
@@ -226,7 +228,7 @@ abstract class DataValidation
      *
      * Utilisé notamment lors de l'injection automatique d'une classe DataValidation dans un contrôleur.
      *
-     * @param array<string|int, mixed> $params
+     * @param array<int|string, mixed> $params
      *
      * @throws AuthorizationException
      * @throws ValidationException
@@ -300,7 +302,7 @@ abstract class DataValidation
     /**
      * Récupère un paramètre supplémentaire (ex. paramètre de route ou argument transmis).
      */
-    public function param(string|int $name, mixed $default = null): mixed
+    public function param(int|string $name, mixed $default = null): mixed
     {
         return $this->params[$name] ?? $default;
     }
@@ -308,7 +310,7 @@ abstract class DataValidation
     /**
      * Résout et valide automatiquement les paramètres typés DataValidation d'un contrôleur ou d'une closure.
      *
-     * @param callable|array{0: object|class-string, 1: string} $callable
+     * @param array{0: class-string|object, 1: string}|callable $callable
      * @param array<int|string, mixed>                          $params
      *
      * @return array<int|string, mixed>
@@ -316,7 +318,7 @@ abstract class DataValidation
      * @throws AuthorizationException
      * @throws ValidationException
      */
-    public static function resolveCallableParameters(callable|array $callable, array $params, Request $request, ContainerInterface $container): array
+    public static function resolveCallableParameters(array|callable $callable, array $params, Request $request, ContainerInterface $container): array
     {
         $reflection = self::reflectCallable($callable);
         $parameters = $reflection->getParameters();
@@ -454,9 +456,9 @@ abstract class DataValidation
     /**
      * Retourne la réflexion d'un callable ou d'une paire [contrôleur, méthode].
      *
-     * @param callable|array{0: object|class-string, 1: string} $callable
+     * @param array{0: class-string|object, 1: string}|callable $callable
      */
-    private static function reflectCallable(callable|array $callable): ReflectionFunctionAbstract
+    private static function reflectCallable(array|callable $callable): ReflectionFunctionAbstract
     {
         if (is_array($callable)) {
             return new ReflectionMethod($callable[0], $callable[1]);

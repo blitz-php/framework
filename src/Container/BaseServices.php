@@ -291,8 +291,8 @@ class BaseServices
             $name                 = (string) $name;
             $persistentMap[$name] = true;
 
-            $canonical                       = self::serviceName($name);
-            $persistentMap[$canonical]       = true;
+            $canonical                        = self::serviceName($name);
+            $persistentMap[$canonical]        = true;
             $persistentMap[strtolower($name)] = true;
         }
 

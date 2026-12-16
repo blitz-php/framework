@@ -20,6 +20,7 @@ use BlitzPHP\Validation\Validation;
 use BlitzPHP\Validation\Validator;
 use Dimtrovich\Validation\Exceptions\ValidationException as DimtrovichValidationException;
 use Dimtrovich\Validation\ValidatedInput;
+use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -145,7 +146,7 @@ abstract class BaseController
      *
      * @return TController L'instance du contrôleur initialisée
      *
-     * @throws \InvalidArgumentException Si la classe n'existe pas ou n'est pas une sous-classe de BaseController
+     * @throws InvalidArgumentException Si la classe n'existe pas ou n'est pas une sous-classe de BaseController
      */
     protected function controller(string $controller)
     {

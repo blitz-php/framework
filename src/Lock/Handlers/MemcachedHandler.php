@@ -70,7 +70,7 @@ class MemcachedHandler extends BaseHandler
      */
     public function acquire(string $resource, int $ttl = 0, ?string $owner = null): bool
     {
-        $key   = $this->key($resource);
+        $key = $this->key($resource);
         $owner ??= $this->generateToken();
 
         return $this->memcached->add($key, $owner, $ttl) === true;
