@@ -2,6 +2,17 @@
 
 Toutes les modifications notables apportées à `:package_name` seront documentées dans ce fichier.
 
+## 1.1.2 - 2026-12-16
+
+<!-- Release notes generated using configuration in .github/release.yml at 1.x -->
+### What's Changed
+
+#### Others (Only for checking. Remove this category)
+
+* fix(cli): retourner EXIT_SUCCESS sur klinge publish quand aucun publisher n'est découvert by @dimtrovich in https://github.com/blitz-php/framework/pull/87
+
+**Full Changelog**: https://github.com/blitz-php/framework/compare/1.1.1...1.1.2
+
 ## 0.11.2 - 2024-09-04
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
