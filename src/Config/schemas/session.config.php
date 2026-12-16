@@ -21,6 +21,7 @@ return Expect::structure([
     'match_ip'            => Expect::bool(env('session.matchIP', false)),
     'time_to_update'      => Expect::int(env('session.timeToUpdate', 300)),
     'regenerate_destroy'  => Expect::bool(env('session.regenerateDestroy', false)),
+    'lottery'             => Expect::listOf('int')->min(2)->max(2)->default([2, 100])->mergeDefaults(false),
     'lock_retry_interval' => Expect::int(100_000)->nullable(),
     'lock_max_retries'    => Expect::int(300)->nullable(),
     'group'               => Expect::string()->nullable(),

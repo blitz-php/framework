@@ -99,6 +99,21 @@ return [
     'regenerate_destroy' => env('session.regenerateDestroy', false),
 
     /**
+     * --------------------------------------------------------------------------
+     * Loterie du ramasse-miettes de session
+     * --------------------------------------------------------------------------
+     *
+     * Certains pilotes (comme `File` ou `Database`) doivent purger manuellement
+     * les anciennes sessions expirées. Cette valeur définit la probabilité qu'un
+     * nettoyage soit déclenché en arrière-plan (via `defer()`) sur une requête :
+     * par défaut `[2, 100]` représente 2 chances sur 100. Définissez `[0, 100]`
+     * pour désactiver le nettoyage automatique (ex. si vous utilisez un cron).
+     *
+     * @var array{0: int, 1: int}
+     */
+    'lottery' => [2, 100],
+
+    /**
      * ------------------------------------------------- -------------------------
      * Groupe de base de données de session
      * ------------------------------------------------- -------------------------
