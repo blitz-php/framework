@@ -41,9 +41,11 @@ class Publish extends Command
         if ([] === $publishers = Publisher::discover($directory, $namespace)) {
             if ($namespace === '') {
                 $this->write(lang('Publisher.publishMissing', [$directory]));
-            } else {
-                $this->write(lang('Publisher.publishMissingNamespace', [$directory, $namespace]));
+
+                return EXIT_SUCCESS;
             }
+
+            $this->write(lang('Publisher.publishMissingNamespace', [$directory, $namespace]));
 
             return EXIT_ERROR;
         }
