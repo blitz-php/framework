@@ -14,6 +14,7 @@ namespace BlitzPHP\Config;
 use BlitzPHP\Autoloader\Autoloader;
 use BlitzPHP\Autoloader\Locator;
 use BlitzPHP\Container\Services;
+use BlitzPHP\Contracts\Autoloader\LocatorInterface;
 use BlitzPHP\Exceptions\ConfigException;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\Iterable\Arr;
@@ -411,7 +412,7 @@ class Config
             return $file;
         }
 
-        $paths = service('locator')->search('Config/' . $path);
+        $paths = self::resolveLocator()?->search('Config/' . $path) ?? [];
 
         if (! empty($paths[0]) && file_exists($paths[0])) {
             return $paths[0];
@@ -451,10 +452,10 @@ class Config
             }
         }
 
-        if (self::$initialized && Services::has('autoloader')) {
+        if (self::$initialized && null !== $locator = self::resolveLocator()) {
             $appReal = realpath(CONFIG_PATH . $path . '.php');
 
-            foreach (service('locator')->search('Config/' . $path) as $candidate) {
+            foreach ($locator->search('Config/' . $path) as $candidate) {
                 $candidateReal = realpath($candidate);
                 if ($appReal !== false && $candidateReal === $appReal) {
                     continue;
@@ -483,10 +484,27 @@ class Config
             return require $app_schema;
         }
 
-        $paths = service('locator')->search('Config/schemas/' . $topLevelKey);
+        $paths = self::resolveLocator()?->search('Config/schemas/' . $topLevelKey) ?? [];
 
         if (! empty($paths[0]) && file_exists($paths[0])) {
             return require $paths[0];
+        }
+
+        return null;
+    }
+
+    /**
+     * Retourne le service locator s'il est déjà instancié, ou un Locator léger
+     * afin d'éviter toute récursion lors du chargement de `optimize` depuis `BaseServices::locator()`.
+     */
+    private static function resolveLocator(): ?LocatorInterface
+    {
+        if (Services::has('locator')) {
+            return service('locator');
+        }
+
+        if (Services::has('autoloader')) {
+            return new Locator(service('autoloader'));
         }
 
         return null;
