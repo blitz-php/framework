@@ -2,6 +2,7 @@
 
 Toutes les modifications notables apportées à `:package_name` seront documentées dans ce fichier.
 
+## 1.1.2 - 2026-12-16
 ## 1.1.1 - 2026-12-16
 ## 1.1.0 - 2026-12-16
 
@@ -10,6 +11,9 @@ Toutes les modifications notables apportées à `:package_name` seront document�
 
 #### Others (Only for checking. Remove this category)
 
+* fix(cli): retourner EXIT_SUCCESS sur klinge publish quand aucun publisher n'est découvert by @dimtrovich in https://github.com/blitz-php/framework/pull/87
+
+**Full Changelog**: https://github.com/blitz-php/framework/compare/1.1.1...1.1.2
 * fix(config): éviter la récursion infinie entre Config et BaseServices::locator() by @dimtrovich in https://github.com/blitz-php/framework/pull/85
 
 **Full Changelog**: https://github.com/blitz-php/framework/compare/1.1.0...1.1.1
