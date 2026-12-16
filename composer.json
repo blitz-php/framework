@@ -105,11 +105,6 @@
         "phpstan:check": "Exécute PHPStan avec la prise en charge des identifiants",
         "test": "Execute les tests unitaires"
     },
-    "extra": {
-        "branch-alias": {
-            "dev-master": "1.x-dev"
-        }
-    },
     "suggest": {
         "ext-ftp": "Required to use the Flysystem FTP driver.",
         "fakerphp/faker": "Required to make seed of database (^1.9.1)."
