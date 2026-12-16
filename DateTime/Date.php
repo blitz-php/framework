@@ -310,7 +310,7 @@ class Date extends DateTime implements Stringable
     /**
      * Crée une instance à partir d'un timestamp UNIX.
      */
-    public static function createFromTimestamp(int $timestamp, DateTimeZone|string|null $timezone = null): static
+    public static function createFromTimestamp(int|float $timestamp, DateTimeZone|string|null $timezone = null): static
     {
         return static::create(date('Y-m-d H:i:s', $timestamp), $timezone);
     }
@@ -992,13 +992,20 @@ class Date extends DateTime implements Stringable
     {
         // Remplacement basique des patterns Carbon/ISO par les patterns PHP
         $replacements = [
-            'YYYY' => 'Y', 'YY' => 'y',
-            'MMMM' => 'F', 'MMM' => 'M',
-            'MM'   => 'm', 'M' => 'n',
-            'DD'   => 'd', 'D' => 'j',
-            'dddd' => 'l', 'ddd' => 'D',
-            'HH'   => 'H', 'H' => 'G',
-            'mm'   => 'i', 'ss' => 's',
+            'YYYY' => 'Y',
+            'YY' => 'y',
+            'MMMM' => 'F',
+            'MMM' => 'M',
+            'MM'   => 'm',
+            'M' => 'n',
+            'DD'   => 'd',
+            'D' => 'j',
+            'dddd' => 'l',
+            'ddd' => 'D',
+            'HH'   => 'H',
+            'H' => 'G',
+            'mm'   => 'i',
+            'ss' => 's',
         ];
         $phpPattern = strtr($pattern, $replacements);
 
@@ -1875,7 +1882,7 @@ class Date extends DateTime implements Stringable
         $start        = $days > 0 ? $this : $newDate;
         $end          = $days > 0 ? $newDate : $this;
         $holidays     = Holiday::getHolidaysInPeriod($start, $end, $countryCode);
-        $holidayCount = count(array_filter($holidays, static fn ($holiday) => (new static($holiday))->isWeekday()));
+        $holidayCount = count(array_filter($holidays, static fn($holiday) => (new static($holiday))->isWeekday()));
 
         // Ajuster pour les jours fériés
         $newDate->modify(sprintf('%s%d days', $direction > 0 ? '+' : '-', $holidayCount));
