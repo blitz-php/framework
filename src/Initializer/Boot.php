@@ -73,7 +73,7 @@ class Boot
 
         // Définit les constantes globales si elles n'existent pas déjà
         defined('DS')                 || define('DS', DIRECTORY_SEPARATOR);
-        defined('BLITZ_CORE_VERSION') || define('BLITZ_CORE_VERSION', '1.0.0');
+        defined('BLITZ_CORE_VERSION') || define('BLITZ_CORE_VERSION', '1.1.0');
     }
 
     /**
