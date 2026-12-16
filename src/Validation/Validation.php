@@ -123,7 +123,7 @@ class Validation extends BaseValidation
      *
      * @param callable|list<callable> $callback
      */
-    public function after(callable|array $callback): self
+    public function after(array|callable $callback): self
     {
         $callbacks = is_array($callback) && ! is_callable($callback) ? $callback : [$callback];
 
@@ -386,7 +386,7 @@ class Validation extends BaseValidation
         }
 
         $messages   = array_merge($this->validator->getMessages(), $this->messages);
-        $validation = new class($this->validator, $this->inputData, $this->rules, $messages) extends RakitValidation {
+        $validation = new class ($this->validator, $this->inputData, $this->rules, $messages) extends RakitValidation {
             /**
              * Exécute la validation en s'arrêtant dès le premier attribut invalide.
              */
@@ -439,6 +439,7 @@ class Validation extends BaseValidation
                 }
 
                 $isValid = true;
+
                 foreach ($rules as $ruleValidator) {
                     $ruleValidator->setAttribute($attribute);
 

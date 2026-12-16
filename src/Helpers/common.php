@@ -69,7 +69,7 @@ if (! function_exists('show404')) {
      *
      * @param string $message Le message d'erreur à afficher
      * @param string $heading Le titre de la page d'erreur (déprécié, non utilisé)
-     * @param array $params Paramètres additionnels (déprécié, non utilisé)
+     * @param array  $params  Paramètres additionnels (déprécié, non utilisé)
      *
      * @return never Cette fonction ne retourne jamais, elle lance toujours une exception
      *
@@ -675,7 +675,7 @@ if (! function_exists('value')) {
      * Si la valeur est une callable, elle sera exécutée et son résultat sera retourné.
      * Sinon, la valeur est retournée telle quelle.
      *
-     * @param mixed $value La valeur à retourner (peut être une callable)
+     * @param mixed $value   La valeur à retourner (peut être une callable)
      * @param mixed ...$args Les arguments à passer si $value est une callable
      *
      * @return mixed La valeur ou le résultat de la callable
@@ -710,7 +710,7 @@ if (! function_exists('with')) {
      * Si une callback est fournie, la valeur lui sera passée et le résultat
      * de la callback sera retourné. Sinon, la valeur est retournée telle quelle.
      *
-     * @param mixed $value La valeur à traiter
+     * @param mixed         $value    La valeur à traiter
      * @param callable|null $callback La callback à appliquer sur la valeur (optionnel)
      *
      * @return mixed La valeur ou le résultat de la callback
@@ -728,7 +728,7 @@ if (! function_exists('tap')) {
      * Cette fonction est utile pour chaîner des opérations sur une valeur
      * tout en la retournant pour un usage ultérieur.
      *
-     * @param mixed $value La valeur à traiter
+     * @param mixed         $value    La valeur à traiter
      * @param callable|null $callback La callback à appeler avec la valeur (optionnel)
      *
      * @return mixed La valeur inchangée

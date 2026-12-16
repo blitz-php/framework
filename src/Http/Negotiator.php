@@ -139,7 +139,7 @@ class Negotiator
      * @param string|null  $header       Chaîne de l'en-tête Accept* à analyser
      * @param bool         $enforceTypes Si true, compare les types et sous-types de média
      * @param bool         $strictMatch  Si true, retourne une chaîne vide si aucun match n'est trouvé.
-     *                                  Si false, retourne le premier élément supporté.
+     *                                   Si false, retourne le premier élément supporté.
      *
      * @return string La meilleure correspondance
      *

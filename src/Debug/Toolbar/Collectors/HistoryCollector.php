@@ -42,7 +42,7 @@ class HistoryCollector extends BaseCollector
 
     /**
      * Fichiers d'historique
-     * 
+     *
      * @var list<array{
      *   time: string,
      *   datetime: string,

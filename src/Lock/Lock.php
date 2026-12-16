@@ -106,7 +106,7 @@ final class Lock implements LockInterface
 
             if ($seconds <= 0 || $remaining <= 0.0) {
                 throw new LockTimeoutException(
-                    sprintf('Impossible d\'acquérir le verrou [%s] dans le délai imparti (%d s).', $this->name, $seconds)
+                    sprintf('Impossible d\'acquérir le verrou [%s] dans le délai imparti (%d s).', $this->name, $seconds),
                 );
             }
 

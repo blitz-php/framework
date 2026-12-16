@@ -77,14 +77,14 @@ class RedisHandler extends BaseHandler
      */
     public function acquire(string $resource, int $ttl = 0, ?string $owner = null): bool
     {
-        $key   = $this->key($resource);
+        $key = $this->key($resource);
         $owner ??= $this->generateToken();
 
         try {
             $options = $ttl > 0 ? ['NX', 'EX' => $ttl] : ['NX'];
 
             return $this->redis->set($key, $owner, $options) === true;
-        } catch (RedisException|RedisClusterException) {
+        } catch (RedisClusterException|RedisException) {
             return false;
         }
     }
@@ -106,7 +106,7 @@ class RedisHandler extends BaseHandler
 
         try {
             return $this->redis->eval($script, [$key, $owner], 1) === 1;
-        } catch (RedisException|RedisClusterException) {
+        } catch (RedisClusterException|RedisException) {
             return false;
         }
     }
@@ -120,7 +120,7 @@ class RedisHandler extends BaseHandler
 
         try {
             return $this->redis->del($key) >= 0;
-        } catch (RedisException|RedisClusterException) {
+        } catch (RedisClusterException|RedisException) {
             return false;
         }
     }
@@ -147,7 +147,7 @@ class RedisHandler extends BaseHandler
 
         try {
             return $this->redis->eval($script, [$key, $owner, $effectiveTtl], 1) === 1;
-        } catch (RedisException|RedisClusterException) {
+        } catch (RedisClusterException|RedisException) {
             return false;
         }
     }
@@ -161,7 +161,7 @@ class RedisHandler extends BaseHandler
 
         try {
             return $this->redis->exists($key) === 1;
-        } catch (RedisException|RedisClusterException) {
+        } catch (RedisClusterException|RedisException) {
             return false;
         }
     }
@@ -177,7 +177,7 @@ class RedisHandler extends BaseHandler
             $value = $this->redis->get($key);
 
             return is_string($value) ? $value : null;
-        } catch (RedisException|RedisClusterException) {
+        } catch (RedisClusterException|RedisException) {
             return null;
         }
     }
@@ -285,11 +285,11 @@ class RedisHandler extends BaseHandler
         }
 
         $failover = match ($this->getConfig('failover')) {
-            RedisCluster::FAILOVER_DISTRIBUTE, 'distribute' => RedisCluster::FAILOVER_DISTRIBUTE,
+            RedisCluster::FAILOVER_DISTRIBUTE, 'distribute'               => RedisCluster::FAILOVER_DISTRIBUTE,
             RedisCluster::FAILOVER_DISTRIBUTE_SLAVES, 'distribute_slaves' => RedisCluster::FAILOVER_DISTRIBUTE_SLAVES,
-            RedisCluster::FAILOVER_ERROR, 'error' => RedisCluster::FAILOVER_ERROR,
-            RedisCluster::FAILOVER_NONE, 'none' => RedisCluster::FAILOVER_NONE,
-            default => null,
+            RedisCluster::FAILOVER_ERROR, 'error'                         => RedisCluster::FAILOVER_ERROR,
+            RedisCluster::FAILOVER_NONE, 'none'                           => RedisCluster::FAILOVER_NONE,
+            default                                                       => null,
         };
 
         if ($failover !== null) {

@@ -661,11 +661,11 @@ class Config
         $environment = $config = $this->get('app.environment', 'auto');
 
         $config = match (strtolower($config)) {
-            'auto' => is_online() ? 'production' : 'development',
+            'auto'               => is_online() ? 'production' : 'development',
             'dev', 'development' => 'development',
             'prod', 'production' => 'production',
-            'test', 'testing' => 'testing',
-            default => throw new ConfigException("Environnement invalide : {$config}"),
+            'test', 'testing'    => 'testing',
+            default              => throw new ConfigException("Environnement invalide : {$config}"),
         };
 
         if ($config !== $environment) {

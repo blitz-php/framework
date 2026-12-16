@@ -119,8 +119,8 @@ class Routes extends Command
         $routes = [];
 
         foreach ((new DefinedRouteCollector($collection))->collect() as $route) {
-            $sampleUri   = $this->uriGenerator->get($route['route']);
-            $middlwares  = $this->middlewareCollector->get($route['method'], $sampleUri);
+            $sampleUri  = $this->uriGenerator->get($route['route']);
+            $middlwares = $this->middlewareCollector->get($route['method'], $sampleUri);
 
             $routes[] = [
                 'method'     => strtoupper($route['method']),
@@ -160,7 +160,7 @@ class Routes extends Command
 
             $autoRoutes = [...$autoRoutes, ...$autoRouteCollector->get()];
         }
-        
+
         return $autoRoutes;
     }
 

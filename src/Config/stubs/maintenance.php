@@ -1,5 +1,6 @@
 <?php
 
+use BlitzPHP\Contracts\Maintenance\MaintenanceModeInterface;
 use BlitzPHP\Maintenance\Handlers\CacheHandler;
 use BlitzPHP\Maintenance\Handlers\FileHandler;
 
@@ -60,7 +61,7 @@ return [
      * Gestionnaires disponibles
      * --------------------------------------------------------------------------
      *
-     * @var array<string, class-string<\BlitzPHP\Contracts\Maintenance\MaintenanceModeInterface>>
+     * @var array<string, class-string<MaintenanceModeInterface>>
      */
     'valid_handlers' => [
         'file'  => FileHandler::class,

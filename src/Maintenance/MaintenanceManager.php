@@ -177,7 +177,7 @@ class MaintenanceManager implements MaintenanceModeInterface
         if ($class === CacheHandler::class) {
             return new CacheHandler(
                 Services::cache(),
-                (string) ($this->config['cache_key'] ?? 'blitz_framework_maintenance_mode')
+                (string) ($this->config['cache_key'] ?? 'blitz_framework_maintenance_mode'),
             );
         }
 
@@ -187,7 +187,7 @@ class MaintenanceManager implements MaintenanceModeInterface
             throw new InvalidArgumentException(sprintf(
                 "Le gestionnaire '%s' doit implémenter %s.",
                 $class,
-                MaintenanceModeInterface::class
+                MaintenanceModeInterface::class,
             ));
         }
 

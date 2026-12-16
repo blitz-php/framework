@@ -54,10 +54,10 @@ class Info extends Command
             return EXIT_ERROR;
         }
 
-        $cache  = service('cache', $config);
-        $tbody  = [];
+        $cache = service('cache', $config);
+        $tbody = [];
 
-		helper('number');
+        helper('number');
 
         foreach ($cache->info() as $key => $field) {
             $tbody[] = [

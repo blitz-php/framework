@@ -22,6 +22,11 @@ use BlitzPHP\Cli\Console\Command;
  */
 class Serve extends Command
 {
+    /**
+     * The number of times to retry if the port is already in use.
+     */
+    private const RETRIES = 10;
+
     protected string $group       = 'BlitzPHP';
     protected string $name        = 'serve';
     protected string $description = 'Lance le serveur de développement BlitzPHP.';
@@ -31,11 +36,6 @@ class Serve extends Command
         '--host' => ['L\'hôte HTTP', 'localhost'],
         '--port' => ['Le port de l\'hôte HTTP', 3300],
     ];
-
-    /**
-     * The number of times to retry if the port is already in use.
-     */
-    private const RETRIES = 10;
 
     /**
      * Chemin de base dans lequel sera lancer le server
@@ -55,21 +55,21 @@ class Serve extends Command
      */
     public function handle()
     {
-		$basePort = (int) ($this->option('port', 3300));
-		$status   = EXIT_SUCCESS;
-		$host     = $this->option('host', 'localhost');
+        $basePort = (int) ($this->option('port', 3300));
+        $status   = EXIT_SUCCESS;
+        $host     = $this->option('host', 'localhost');
 
-		for ($offset = 0; $offset <= self::RETRIES; $offset++) {
-			$port = $basePort + $offset;
+        for ($offset = 0; $offset <= self::RETRIES; $offset++) {
+            $port = $basePort + $offset;
 
-			$this->task($this->taskMessages['demarrage'] ?: 'Demarrage du serveur de developpement');
-			sleep(2);
+            $this->task($this->taskMessages['demarrage'] ?: 'Demarrage du serveur de developpement');
+            sleep(2);
 
-			$this->io->ok($this->taskMessages['demarrer'] ?: 'Le serveur de développement BlitzPHP a démarré sur ');
-			$this->writer->boldGreen('http://' . $host . ':' . $port, true);
-			$this->write("Appuyez sur Control-C pour arrêter.\n", true);
+            $this->io->ok($this->taskMessages['demarrer'] ?: 'Le serveur de développement BlitzPHP a démarré sur ');
+            $this->writer->boldGreen('http://' . $host . ':' . $port, true);
+            $this->write("Appuyez sur Control-C pour arrêter.\n", true);
 
-			passthru(
+            passthru(
                 $this->buildServeCommand($host, $port),
                 $status,
             );
@@ -78,10 +78,10 @@ class Serve extends Command
                 return $status;
             }
 
-			$this->newLine();
-		}
+            $this->newLine();
+        }
 
-		return $status;
+        return $status;
     }
 
     /**
@@ -90,9 +90,9 @@ class Serve extends Command
      */
     protected function buildServeCommand(string $host, int $port): string
     {
-		$php     = 'PHP_BINARY' === ($binary = $this->option('php')) ? PHP_BINARY : $binary;
-		$docroot = $this->rootDirectory;
-		$rewrite = __DIR__ . '/rewrite.php';
+        $php     = 'PHP_BINARY' === ($binary = $this->option('php')) ? PHP_BINARY : $binary;
+        $docroot = $this->rootDirectory;
+        $rewrite = __DIR__ . '/rewrite.php';
 
         return sprintf(
             '%s -S %s -t %s %s',

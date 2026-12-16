@@ -104,8 +104,8 @@ class Providers extends AbstractProvider
             ServerRequestInterface::class   => static fn () => service('request'),
             SessionInterface::class         => static fn () => service('session'),
 
-			PsrCacheInterface::class     => static fn () => service('cache'),
-			PsrContainerInterface::class => static fn () => service('container'),
+            PsrCacheInterface::class     => static fn () => service('cache'),
+            PsrContainerInterface::class => static fn () => service('container'),
         ];
     }
 

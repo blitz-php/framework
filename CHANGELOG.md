@@ -3,6 +3,8 @@
 Toutes les modifications notables apportées à `:package_name` seront documentées dans ce fichier.
 
 ## 1.1.2 - 2026-12-16
+## 1.1.1 - 2026-12-16
+## 1.1.0 - 2026-12-16
 
 <!-- Release notes generated using configuration in .github/release.yml at 1.x -->
 ### What's Changed
@@ -12,6 +14,13 @@ Toutes les modifications notables apportées à `:package_name` seront document�
 * fix(cli): retourner EXIT_SUCCESS sur klinge publish quand aucun publisher n'est découvert by @dimtrovich in https://github.com/blitz-php/framework/pull/87
 
 **Full Changelog**: https://github.com/blitz-php/framework/compare/1.1.1...1.1.2
+* fix(config): éviter la récursion infinie entre Config et BaseServices::locator() by @dimtrovich in https://github.com/blitz-php/framework/pull/85
+
+**Full Changelog**: https://github.com/blitz-php/framework/compare/1.1.0...1.1.1
+* chore(release): préparation de la version 1.0.0 by @dimtrovich in https://github.com/blitz-php/framework/pull/82
+* chore(release): passage de BLITZ_CORE_VERSION à 1.1.0 by @dimtrovich in https://github.com/blitz-php/framework/pull/83
+
+**Full Changelog**: https://github.com/blitz-php/framework/compare/1.0.0...1.1.0
 
 ## 0.11.2 - 2024-09-04
 

@@ -44,27 +44,27 @@ abstract class Command extends \Dimtrovich\Console\Command
      */
     protected bool $suppress = false;
 
-	/**
+    /**
      * {@inheritDoc}
      */
     public function initialize(BaseConsole $app): BaseCommand
     {
-		if (! is_cli()) {
-			$input  = config('klinge.interactor.input', FRAMEWORK_TEMP_PATH . 'klinge' . DS . 'input');
-			$output = config('klinge.interactor.output', FRAMEWORK_TEMP_PATH . 'klinge' . DS . 'output');
+        if (! is_cli()) {
+            $input  = config('klinge.interactor.input', FRAMEWORK_TEMP_PATH . 'klinge' . DS . 'input');
+            $output = config('klinge.interactor.output', FRAMEWORK_TEMP_PATH . 'klinge' . DS . 'output');
 
-			foreach ([$input, $output] as $file) {
-				if (! is_file($file)) {
-					if (! is_dir($dir = dirname($file))) {
-						mkdir($dir, 0777, true);
-					}
-					file_put_contents($file, '');
-				}
-			}
+            foreach ([$input, $output] as $file) {
+                if (! is_file($file)) {
+                    if (! is_dir($dir = dirname($file))) {
+                        mkdir($dir, 0777, true);
+                    }
+                    file_put_contents($file, '');
+                }
+            }
 
-			$app = $app->io(new Interactor($input, $output));
-		}
+            $app = $app->io(new Interactor($input, $output));
+        }
 
-		return parent::initialize($app);
+        return parent::initialize($app);
     }
 }

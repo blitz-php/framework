@@ -19,22 +19,21 @@ use BlitzPHP\Loader\DotEnv;
  */
 class RotateKey extends Command
 {
+    /**
+     * @var list<string>
+     */
+    private const VALID_PREFIXES = ['hex2bin', 'base64'];
+
     protected string $group       = 'Sécurité';
     protected string $name        = 'key:rotate';
     protected string $description = 'Effectue une rotation de la clé de chiffrement en déplaçant la clé actuelle vers `encryption.previousKeys` dans le fichier `.env`.';
     protected string $service     = 'Service de chiffrement';
-
-    protected array $options = [
+    protected array $options      = [
         '--force, -f' => ['Ignorer la confirmation de rotation de la clé.'],
         '--length'    => ['La longueur de la chaîne aléatoire de la nouvelle clé, en octets.', 32],
         '--prefix'    => ['Préfixe de la nouvelle clé (doit être hex2bin ou base64).', 'hex2bin'],
         '--keep'      => ['Nombre maximal d\'anciennes clés à conserver. Les plus anciennes sont supprimées. 0 signifie illimité.', 0],
     ];
-
-    /**
-     * @var list<string>
-     */
-    private const VALID_PREFIXES = ['hex2bin', 'base64'];
 
     public function handle()
     {
