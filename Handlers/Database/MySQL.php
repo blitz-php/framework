@@ -23,7 +23,7 @@ class MySQL extends Database
      */
     protected function lockSession(string $sessionID): bool
     {
-        $arg = md5($sessionID . ($this->_config['matchIP'] ? '_' . $this->ipAddress : ''));
+        $arg = md5($sessionID . ($this->matchIP ? '_' . $this->ipAddress : ''));
         if ($this->db->query("SELECT GET_LOCK('{$arg}', 300) AS blitz_session_lock")->first()->blitz_session_lock) {
             $this->lock = $arg;
 

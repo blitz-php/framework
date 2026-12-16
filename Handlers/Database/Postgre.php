@@ -13,6 +13,7 @@ namespace BlitzPHP\Session\Handlers\Database;
 
 use BlitzPHP\Contracts\Database\BuilderInterface;
 use BlitzPHP\Session\Handlers\Database;
+use BlitzPHP\Utilities\DateTime\Date;
 
 /**
  * Gestionnaire de session pour Postgre
@@ -48,10 +49,14 @@ class Postgre extends Database
      */
     public function gc(int $max_lifetime): false|int
     {
-        $separator = '\'';
-        $interval  = implode($separator, ['', "{$max_lifetime} second", '']);
+        $builder = $this->db->table($this->table);
 
-        return $this->db->table($this->table)->where('timestamp <', "now() - INTERVAL {$interval}", false)->delete() ? 1 : $this->fail();
+        if ($max_lifetime > 0) {
+            $cutoff = date('Y-m-d H:i:s', Date::now()->getTimestamp() - $max_lifetime);
+            $builder->where('timestamp <', $cutoff);
+        }
+
+        return $builder->delete() ? 1 : $this->fail();
     }
 
     /**
@@ -59,7 +64,7 @@ class Postgre extends Database
      */
     protected function lockSession(string $sessionID): bool
     {
-        $arg = "hashtext('{$sessionID}')" . ($this->_config['matchIP'] ? ", hashtext('{$this->ipAddress}')" : '');
+        $arg = "hashtext('{$sessionID}')" . ($this->matchIP ? ", hashtext('{$this->ipAddress}')" : '');
         if ($this->db->simpleQuery("SELECT pg_advisory_lock({$arg})")) {
             $this->lock = $arg;
 

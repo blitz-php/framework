@@ -101,9 +101,17 @@ class File extends BaseHandler
     {
         // Cela peut sembler bizarre, mais PHP 5.6 a introduit session_reset(), qui relit les données de session
         if ($this->fileHandle === null) {
-            $this->fileNew = ! is_file($this->filePath . $id);
+            if (! is_file($this->filePath . $id)) {
+                $this->fileNew     = true;
+                $this->sessionID   = $id;
+                $this->fingerprint = md5('');
 
-            if (($this->fileHandle = fopen($this->filePath . $id, 'c+b')) === false) {
+                return '';
+            }
+
+            $this->fileNew = false;
+
+            if (($this->fileHandle = fopen($this->filePath . $id, 'r+b')) === false) {
                 $this->logMessage("Session : Impossible d'ouvrir le fichier '" . $this->filePath . $id . "'.");
 
                 return false;
@@ -119,13 +127,6 @@ class File extends BaseHandler
 
             if (! isset($this->sessionID)) {
                 $this->sessionID = $id;
-            }
-
-            if ($this->fileNew) {
-                chmod($this->filePath . $id, 0o600);
-                $this->fingerprint = md5('');
-
-                return '';
             }
         } else {
             rewind($this->fileHandle);
@@ -155,7 +156,33 @@ class File extends BaseHandler
     {
         // Si les deux identifiants ne correspondent pas, nous avons un appel session_regenerate_id()
         if ($id !== $this->sessionID) {
+            $this->close();
             $this->sessionID = $id;
+            $this->fileNew   = ! is_file($this->filePath . $id);
+        }
+
+        if ($this->fileHandle === null) {
+            if ($data === '') {
+                return true;
+            }
+
+            if (($this->fileHandle = fopen($this->filePath . $id, 'c+b')) === false) {
+                $this->logMessage("Session : Impossible d'ouvrir le fichier '" . $this->filePath . $id . "'.");
+
+                return false;
+            }
+
+            if (flock($this->fileHandle, LOCK_EX) === false) {
+                $this->logMessage("Session\u{a0}: impossible d'obtenir le verrou pour le fichier '" . $this->filePath . $id . "'.");
+                fclose($this->fileHandle);
+                $this->fileHandle = null;
+
+                return false;
+            }
+
+            if ($this->fileNew) {
+                chmod($this->filePath . $id, 0o600);
+            }
         }
 
         if (! is_resource($this->fileHandle)) {
@@ -189,6 +216,7 @@ class File extends BaseHandler
             }
         }
 
+        $this->fileNew     = false;
         $this->fingerprint = md5($data);
 
         return true;
@@ -243,28 +271,28 @@ class File extends BaseHandler
             return false;
         }
 
-        $ts = Date::now()->getTimestamp() - $max_lifetime;
-
-        $pattern = $this->matchIP === true ? '[0-9a-f]{32}' : '';
+        $ts = Date::now()->getTimestamp() - max(0, $max_lifetime);
 
         $pattern = sprintf(
-            '#\A%s' . $pattern . $this->sessionIDRegex . '\z#',
+            '#\A%s(?:[0-9a-f]{32})?[0-9a-zA-Z,-]{22,128}\z#',
             preg_quote($this->cookieName, '#')
         );
 
         $collected = 0;
 
         while (($file = readdir($directory)) !== false) {
+            $fullPath = $this->savePath . DIRECTORY_SEPARATOR . $file;
+
             // Si le nom du fichier ne correspond pas à ce modèle, ce n'est pas un fichier de session ou ce n'est pas le nôtre
             if (preg_match($pattern, $file) !== 1
-                || ! is_file($this->savePath . DIRECTORY_SEPARATOR . $file)
-                || ($mtime = filemtime($this->savePath . DIRECTORY_SEPARATOR . $file)) === false
-                || $mtime > $ts
+                || ! is_file($fullPath)
+                || ($mtime = filemtime($fullPath)) === false
+                || ($max_lifetime > 0 && $mtime > $ts)
             ) {
                 continue;
             }
 
-            unlink($this->savePath . DIRECTORY_SEPARATOR . $file);
+            unlink($fullPath);
             $collected++;
         }
 
@@ -276,17 +304,17 @@ class File extends BaseHandler
     /**
      * Configurer l'expression régulière de l'ID de session.
      *
-     * Pour vous faciliter la vie, nous imposons les paramètres par défaut de PHP. Parce que PHP9 les impose.
+     * Pour vous faciliter la vie, nous imposons les paramètres par défaut de PHP (avant PHP 8.4).
      *
      * @see https://wiki.php.net/rfc/deprecations_php_8_4#sessionsid_length_and_sessionsid_bits_per_character
      */
     protected function configureSessionIDRegex()
     {
-        $bitsPerCharacter = (int) ini_get('session.sid_bits_per_character');
-        $sidLength        = (int) ini_get('session.sid_length');
+        // En PHP >= 8.4, ces directives ini sont dépréciées
+        if (PHP_VERSION_ID < 80400) {
+            $bitsPerCharacter = (int) ini_get('session.sid_bits_per_character');
+            $sidLength        = (int) ini_get('session.sid_length');
 
-        // Nous forçons les valeurs par défaut de PHP.
-        if (PHP_VERSION_ID < 90000) {
             if ($bitsPerCharacter !== 4) {
                 ini_set('session.sid_bits_per_character', '4');
             }
@@ -295,6 +323,6 @@ class File extends BaseHandler
             }
         }
 
-        $this->sessionIDRegex = '[0-9a-f]{32}';
+        $this->sessionIDRegex = '[0-9a-zA-Z,-]{22,128}';
     }
 }

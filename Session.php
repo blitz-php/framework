@@ -76,6 +76,7 @@ class Session implements SessionInterface
         'handler'            => 'file',
         'time_to_update'     => 300,
         'regenerate_destroy' => false,
+        'lottery'            => [2, 100],
     ];
 
     /**
@@ -133,6 +134,17 @@ class Session implements SessionInterface
 
         if (empty($this->config['cookie_name'])) {
             throw new InvalidArgumentException('Le nom du cookie de session ne peut pas être vide');
+        }
+
+        if (isset($this->config['lottery'])) {
+            if (! is_array($this->config['lottery']) || count($this->config['lottery']) !== 2) {
+                throw new InvalidArgumentException('La configuration de loterie de session doit être un tableau de deux entiers [chances, diviseur].');
+            }
+
+            [$chances, $divisor] = array_values($this->config['lottery']);
+            if (! is_int($chances) || ! is_int($divisor) || $chances < 0 || $divisor <= 0) {
+                throw new InvalidArgumentException('La loterie de session doit contenir des entiers valides avec un diviseur strictement positif.');
+            }
         }
     }
 
@@ -309,12 +321,74 @@ class Session implements SessionInterface
         $this->initVars();
 
         $this->started = true;
+        $this->scheduleGarbageCollection();
+
         $this->logMessage(
             sprintf("Session: Classe initialisée avec '%s'", Helpers::classBasename($this->factory())),
             'debug'
         );
 
         return $this;
+    }
+
+    /**
+     * Exécute le nettoyage des sessions expirées via le gestionnaire actif.
+     */
+    public function gc(?int $maxLifetime = null): false|int
+    {
+        $lifetime = $maxLifetime ?? $this->resolveMaxLifetime();
+
+        return $this->factory()->gc($lifetime);
+    }
+
+    /**
+     * Planifie le nettoyage asynchrone des sessions expirées selon la loterie configurée.
+     */
+    protected function scheduleGarbageCollection(): void
+    {
+        if (! $this->hitsLottery()) {
+            return;
+        }
+
+        if (function_exists('defer')) {
+            defer(fn () => $this->gc(), 'session:gc', true);
+
+            return;
+        }
+
+        register_shutdown_function(fn () => $this->gc());
+    }
+
+    /**
+     * Détermine aléatoirement si la requête courante doit déclencher le nettoyage des sessions.
+     */
+    protected function hitsLottery(): bool
+    {
+        [$chances, $divisor] = array_values($this->config['lottery'] ?? [2, 100]);
+
+        if ($chances <= 0 || $divisor <= 0) {
+            return false;
+        }
+
+        if ($chances >= $divisor) {
+            return true;
+        }
+
+        return random_int(1, $divisor) <= $chances;
+    }
+
+    /**
+     * Résout la durée de vie maximale (en secondes) avant suppression d'une session inactive.
+     */
+    protected function resolveMaxLifetime(): int
+    {
+        if ($this->config['expiration'] > 0) {
+            return (int) $this->config['expiration'];
+        }
+
+        $gcMaxLifetime = (int) ini_get('session.gc_maxlifetime');
+
+        return $gcMaxLifetime > 0 ? $gcMaxLifetime : 1440;
     }
 
     /**
@@ -853,6 +927,9 @@ class Session implements SessionInterface
         if ($this->config['expiration'] > 0) {
             ini_set('session.gc_maxlifetime', (string) $this->config['expiration']);
         }
+
+        // Désactive le GC bloquant natif de PHP ; BlitzPHP gère la loterie de façon différée
+        ini_set('session.gc_probability', '0');
 
         if ($this->config['save_path'] !== '') {
             ini_set('session.save_path', $this->config['save_path']);

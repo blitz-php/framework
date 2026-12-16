@@ -14,6 +14,7 @@ namespace BlitzPHP\Session\Handlers;
 use BlitzPHP\Contracts\Database\BuilderInterface;
 use BlitzPHP\Contracts\Database\ConnectionInterface;
 use BlitzPHP\Session\SessionException;
+use BlitzPHP\Utilities\DateTime\Date;
 
 /**
  * Gestionnaire de session de base de données de base
@@ -65,8 +66,8 @@ class Database extends BaseHandler
             $this->group = $config['group'];
         }
 
-        $this->idPrefix = $this->_config['cookie_name'] . ':';
-        $this->table    = $this->_config['savePath'];
+        $this->idPrefix = $this->cookieName . ':';
+        $this->table    = (string) $this->savePath;
 
         if (empty($this->table)) {
             throw SessionException::missingDatabaseTable();
@@ -107,7 +108,7 @@ class Database extends BaseHandler
 
         $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
 
-        if ($this->_config['matchIP']) {
+        if ($this->matchIP) {
             $builder = $builder->where('ip_address', $this->ipAddress);
         }
 
@@ -181,7 +182,7 @@ class Database extends BaseHandler
 
         $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
 
-        if ($this->_config['matchIP']) {
+        if ($this->matchIP) {
             $builder = $builder->where('ip_address', $this->ipAddress);
         }
 
@@ -234,7 +235,7 @@ class Database extends BaseHandler
         if ($this->lock) {
             $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
 
-            if ($this->_config['matchIP']) {
+            if ($this->matchIP) {
                 $builder = $builder->where('ip_address', $this->ipAddress);
             }
 
@@ -257,14 +258,14 @@ class Database extends BaseHandler
      */
     public function gc(int $max_lifetime): false|int
     {
-        $separator = ' ';
-        $interval  = implode($separator, ['', "{$max_lifetime} second", '']);
+        $builder = $this->db->table($this->table);
 
-        return $this->db->table($this->table)->where(
-            'timestamp <',
-            "now() - INTERVAL {$interval}",
-            false
-        )->delete() ? 1 : $this->fail();
+        if ($max_lifetime > 0) {
+            $cutoff = date('Y-m-d H:i:s', Date::now()->getTimestamp() - $max_lifetime);
+            $builder->where('timestamp <', $cutoff);
+        }
+
+        return $builder->delete() ? 1 : $this->fail();
     }
 
     /**
