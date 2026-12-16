@@ -17,6 +17,7 @@ use BlitzPHP\Cache\Cache;
 use BlitzPHP\Cache\ResponseCache;
 use BlitzPHP\Container\AbstractProvider;
 use BlitzPHP\Container\Services;
+use BlitzPHP\Context\Context;
 use BlitzPHP\Contracts\Autoloader\LocatorInterface;
 use BlitzPHP\Contracts\Cache\CacheInterface;
 use BlitzPHP\Contracts\Cache\RepositoryInterface;
@@ -119,6 +120,7 @@ class Providers extends AbstractProvider
             Autoloader::class        => static fn () => service('autoloader'),
             Locator::class           => static fn () => service('locator'),
             Cache::class             => static fn () => service('cache'),
+            Context::class           => static fn () => service('context'),
             Encryption::class        => static fn () => service('encrypter'),
             Hasher::class            => static fn () => service('hashing'),
             ResponseCache::class     => static fn () => service('responsecache'),
