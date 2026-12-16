@@ -2,6 +2,17 @@
 
 Toutes les modifications notables apportées à `:package_name` seront documentées dans ce fichier.
 
+## 1.1.1 - 2026-12-16
+
+<!-- Release notes generated using configuration in .github/release.yml at 1.x -->
+### What's Changed
+
+#### Others (Only for checking. Remove this category)
+
+* fix(config): éviter la récursion infinie entre Config et BaseServices::locator() by @dimtrovich in https://github.com/blitz-php/framework/pull/85
+
+**Full Changelog**: https://github.com/blitz-php/framework/compare/1.1.0...1.1.1
+
 ## 0.11.2 - 2024-09-04
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
