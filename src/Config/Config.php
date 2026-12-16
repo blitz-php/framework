@@ -84,6 +84,11 @@ class Config
     private static array $loadingFiles = [];
 
     /**
+     * Indique si la configuration a été chargée depuis le fichier de cache compilé.
+     */
+    private static bool $cached = false;
+
+    /**
      * Instance du configurateur pour validation.
      */
     private readonly Configurator $configurator;
@@ -205,6 +210,101 @@ class Config
     public function registrar(string $key): array
     {
         return self::$registrarPaths[$key] ?? [];
+    }
+
+    /**
+     * Retourne l'ensemble des registrars fusionnés par groupe.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public function allRegistrars(): array
+    {
+        return self::$registrars;
+    }
+
+    /**
+     * Retourne l'ensemble des chemins des registrars découverts.
+     *
+     * @return array<string, array<string, list<mixed>>>
+     */
+    public function allRegistrarPaths(): array
+    {
+        return self::$registrarPaths;
+    }
+
+    /**
+     * Retourne la configuration originale d'un groupe (avant détection automatique).
+     */
+    public function original(string $topLevelKey): mixed
+    {
+        return self::$originals[$topLevelKey] ?? null;
+    }
+
+    /**
+     * Retourne toutes les configurations actuellement chargées.
+     *
+     * @return array<string, mixed>
+     */
+    public function all(): array
+    {
+        $all = [];
+
+        foreach (array_keys(self::$loaded) as $topLevelKey) {
+            $all[$topLevelKey] = $this->get($topLevelKey);
+        }
+
+        return $all;
+    }
+
+    /**
+     * Retourne le chemin du fichier de cache compilé de la configuration.
+     */
+    public static function cachePath(): string
+    {
+        return FRAMEWORK_STORAGE_PATH . 'cache' . DS . 'config.php';
+    }
+
+    /**
+     * Détermine si un fichier de cache de configuration existe sur le disque.
+     */
+    public static function isCached(): bool
+    {
+        return self::$cached || is_file(self::cachePath());
+    }
+
+    /**
+     * Supprime le fichier de cache de configuration s'il existe.
+     */
+    public static function clearCache(): bool
+    {
+        self::$cached = false;
+        $cachePath    = self::cachePath();
+
+        if (! is_file($cachePath)) {
+            return false;
+        }
+
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($cachePath, true);
+        }
+
+        return @unlink($cachePath);
+    }
+
+    /**
+     * Réinitialise complètement l'état statique du gestionnaire de configuration.
+     */
+    public static function resetState(): void
+    {
+        self::$loaded         = [];
+        self::$originals      = [];
+        self::$registrars     = [];
+        self::$registrarPaths = [];
+        self::$didDiscovery   = false;
+        self::$discovering    = false;
+        self::$initialized    = false;
+        self::$loadingFiles   = [];
+        self::$cached         = false;
     }
 
     /**
@@ -401,6 +501,17 @@ class Config
             return;
         }
 
+        if (is_file(self::cachePath()) && $this->loadFromCache()) {
+            ini_set('log_errors', 1);
+            ini_set('error_log', LOG_PATH . 'blitz-logs');
+
+            $this->initializeAutoDetect();
+
+            self::$initialized = true;
+
+            return;
+        }
+
         $this->loadRegistrar();
         $this->load(['app']);
 
@@ -410,6 +521,33 @@ class Config
         $this->initializeAutoDetect();
 
         self::$initialized = true;
+    }
+
+    /**
+     * Charge l'ensemble des configurations pré-validées depuis le fichier de cache compilé.
+     */
+    private function loadFromCache(): bool
+    {
+        $cachePath = self::cachePath();
+        $cached    = @require $cachePath;
+
+        if (! is_array($cached) || ! isset($cached['config']) || ! is_array($cached['config'])) {
+            return false;
+        }
+
+        self::$registrars     = is_array($cached['registrars'] ?? null) ? $cached['registrars'] : [];
+        self::$registrarPaths = is_array($cached['registrar_paths'] ?? null) ? $cached['registrar_paths'] : [];
+        self::$didDiscovery   = true;
+        self::$cached         = true;
+
+        $this->configurator->hydrateFromCache($cached['config']);
+
+        foreach ($cached['config'] as $topLevelKey => $values) {
+            self::$loaded[$topLevelKey]    = $cachePath;
+            self::$originals[$topLevelKey] = $values;
+        }
+
+        return true;
     }
 
     /**

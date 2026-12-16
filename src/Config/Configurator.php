@@ -51,6 +51,13 @@ final class Configurator
     private array $cache = [];
 
     /**
+     * Groupes déjà validés et préchargés depuis le fichier de cache compilé.
+     *
+     * @var array<string, true>
+     */
+    private array $preValidated = [];
+
+    /**
      * Constructeur.
      *
      * @param array<string, Schema> $configSchemas Schémas initiaux.
@@ -71,6 +78,22 @@ final class Configurator
         $this->invalidate();
 
         $this->configSchemas[$key] = $schema;
+    }
+
+    /**
+     * Hydrate directement la configuration avec des données pré-validées issues du cache.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function hydrateFromCache(array $data): void
+    {
+        $this->invalidate();
+        $this->userConfig->import($data, Data::REPLACE);
+        $this->finalConfig->import($data, Data::REPLACE);
+
+        foreach (array_keys($data) as $topLevelKey) {
+            $this->preValidated[(string) $topLevelKey] = true;
+        }
     }
 
     /**
@@ -162,6 +185,12 @@ final class Configurator
         }
 
         if (! isset($this->configSchemas[$topLevelKey])) {
+            if (isset($this->preValidated[$topLevelKey])) {
+                $this->finalConfig->import([$topLevelKey => $this->userConfig->get($topLevelKey)], Data::REPLACE);
+
+                return;
+            }
+
             throw new UnknownOptionException(sprintf('Schéma de configuration manquant pour "%s".', $topLevelKey), $topLevelKey);
         }
 

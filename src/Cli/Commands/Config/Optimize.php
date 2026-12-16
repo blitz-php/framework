@@ -11,10 +11,10 @@
 
 namespace BlitzPHP\Cli\Commands\Config;
 
-use BlitzPHP\Autoloader\Locator;
 use BlitzPHP\Autoloader\LocatorCached;
 use BlitzPHP\Cache\Handlers\FileVarExportHandler;
 use BlitzPHP\Cli\Console\Command;
+use BlitzPHP\Config\Config;
 use BlitzPHP\Publisher\Publisher;
 use RuntimeException;
 
@@ -36,6 +36,7 @@ final class Optimize extends Command
         try {
             $this->enableCaching();
             $this->clearCache();
+            $this->call('config:cache');
             $this->removeDevPackages();
 
             return EXIT_SUCCESS;
@@ -58,6 +59,7 @@ final class Optimize extends Command
 
         $this->ok('Suppression de FileLocatorCache.')->eol();
 
+        Config::clearCache();
         $this->removeFile(FRAMEWORK_STORAGE_PATH . 'cache/FactoriesCache_config');
     }
 

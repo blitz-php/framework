@@ -13,6 +13,7 @@ namespace BlitzPHP\Cli\Commands\Config;
 
 use Ahc\Cli\Output\Color;
 use BlitzPHP\Cli\Console\Command;
+use BlitzPHP\Config\Config as ConfigManager;
 use BlitzPHP\Debug\Toolbar\Collectors\Config;
 use BlitzPHP\Initializer\Boot;
 use BlitzPHP\Utilities\Iterable\Collection;
@@ -185,7 +186,7 @@ class About extends Command
         ]);
 
         static::addToSection('Cache', fn (): array => [
-            'Config'       => static::format((bool) config('optimize.config_cache_enabled', false), console: $formatCachedStatus),
+            'Config'       => static::format(ConfigManager::isCached(), console: $formatCachedStatus),
             'Localisateur' => static::format((bool) config('optimize.locator_cache_enabled', false), console: $formatCachedStatus),
             'Vues'         => static::format($this->hasPhpFiles(storage_path('framework/cache/views')), console: $formatCachedStatus),
             'OPcache'      => static::format($this->isOpcacheEnabled(), console: $formatEnabledStatus),
