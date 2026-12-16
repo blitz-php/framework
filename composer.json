@@ -23,11 +23,6 @@
         "preferred-install": "dist",
         "sort-packages": true
     },
-    "extra": {
-        "branch-alias": {
-            "dev-master": "1.x-dev"
-        }
-    },
 	"suggest": {
         "firebase/php-jwt": "Réquis pour la gestion des token JWT via le helper `\\BlitzPHP\\Utilities\\Jwt`",
 		"jawira/case-converter": "Réquis pour la convertion des chaîne de caractère via le helper `\\BlitzPHP\\Utilities\\Str`"
