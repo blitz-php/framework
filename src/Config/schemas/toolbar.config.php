@@ -17,8 +17,8 @@ return Expect::structure([
     'max_history'         => Expect::int(20),
     'view_path'           => Expect::string(SYST_PATH . 'Debug' . DS . 'Toolbar' . DS . 'Views'),
     'show_debugbar'       => Expect::bool(true),
-    'watched_directories' => Expect::listOf('string')->default(['app']),
-    'watched_extensions'  => Expect::listOf('string')->default(['php', 'css', 'js', 'html', 'svg', 'json', 'env']),
+    'watched_directories' => Expect::listOf('string')->default(['app'])->mergeDefaults(false),
+    'watched_extensions'  => Expect::listOf('string')->default(['php', 'css', 'js', 'html', 'svg', 'json', 'env'])->mergeDefaults(false),
     'disable_on_headers'  => Expect::arrayOf('mixed', 'string')->default([
         'X-Requested-With' => 'xmlhttprequest', // AJAX requests
         'HX-Request'       => 'true',           // HTMX requests

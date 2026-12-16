@@ -24,7 +24,7 @@ return Expect::structure([
         'lock',
         Dispatcher::class,
         ExceptionManager::class,
-    ]),
+    ])->mergeDefaults(false),
     'reset_event_listeners'    => Expect::listOf('string')->default([]),
     'force_garbage_collection' => Expect::bool(true),
 ]);

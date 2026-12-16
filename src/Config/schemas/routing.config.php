@@ -12,7 +12,7 @@
 use Nette\Schema\Expect;
 
 return Expect::structure([
-    'route_files'                 => Expect::listOf('string')->default([CONFIG_PATH . 'routes.php']),
+    'route_files'                 => Expect::listOf('string')->default([CONFIG_PATH . 'routes.php'])->mergeDefaults(false),
     'default_namespace'           => Expect::string(APP_NAMESPACE . '\Controllers'),
     'default_controller'          => Expect::string('HomeController'),
     'default_method'              => Expect::string('index'),

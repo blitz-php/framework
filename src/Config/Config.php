@@ -13,6 +13,7 @@ namespace BlitzPHP\Config;
 
 use BlitzPHP\Autoloader\Autoloader;
 use BlitzPHP\Autoloader\Locator;
+use BlitzPHP\Container\Services;
 use BlitzPHP\Exceptions\ConfigException;
 use BlitzPHP\Utilities\Helpers;
 use BlitzPHP\Utilities\Iterable\Arr;
@@ -74,6 +75,13 @@ class Config
      * Drapeau permettant de savoir si la config a deja ete initialiser
      */
     private static bool $initialized = false;
+
+    /**
+     * Fichiers de configuration en cours de chargement (garde anti-récursion).
+     *
+     * @var array<string, true>
+     */
+    private static array $loadingFiles = [];
 
     /**
      * Instance du configurateur pour validation.
@@ -232,6 +240,14 @@ class Config
 
         $configurations = $this->loadConfigurationsFromFile($file);
 
+        // Compléter les clés de premier niveau absentes depuis le fichier interne du framework ou d'un package
+        if ('' !== $baseFile = self::baseFile($topLevelKey, $file)) {
+            $configurations = array_replace(
+                $this->loadConfigurationsFromFile($baseFile),
+                $configurations,
+            );
+        }
+
         if (! empty(self::$registrars[$topLevelKey])) {
             $configurations = Arr::merge(self::$registrars[$topLevelKey], $configurations);
         }
@@ -243,7 +259,7 @@ class Config
         $this->configurator->addSchema($topLevelKey, $schema ?? Expect::mixed());
         $this->configurator->merge([$topLevelKey => $configurations]);
 
-        self::$loaded[$topLevelKey]    = $file;
+        self::$loaded[$topLevelKey]    = $file !== '' ? $file : $baseFile;
         self::$originals[$topLevelKey] = $this->configurator->get($topLevelKey);
     }
 
@@ -256,11 +272,19 @@ class Config
             return [];
         }
 
-        if (in_array($file, get_included_files(), true)) {
-            return []; // Le fichier est déjà inclus, on ne peut pas le requirer à nouveau
+        $realFile = realpath($file) ?: $file;
+
+        if (isset(self::$loadingFiles[$realFile])) {
+            return [];
         }
 
-        $configurations = require $file;
+        self::$loadingFiles[$realFile] = true;
+
+        try {
+            $configurations = require $file;
+        } finally {
+            unset(self::$loadingFiles[$realFile]);
+        }
 
         return is_array($configurations) ? $configurations : [];
     }
@@ -291,6 +315,55 @@ class Config
 
         if (! empty($paths[0]) && file_exists($paths[0])) {
             return $paths[0];
+        }
+
+        return '';
+    }
+
+    /**
+     * Renvoie le chemin du fichier de configuration interne de référence (stub système ou package),
+     * utilisé comme repli pour les clés de premier niveau absentes d'un fichier publié.
+     */
+    public static function baseFile(string $topLevelKey, ?string $excludeFile = null): string
+    {
+        $path        = preg_replace('#\.php$#', '', $topLevelKey);
+        $excludeReal = ($excludeFile !== null && $excludeFile !== '') ? realpath($excludeFile) : false;
+
+        $isDistinctFile = static function (string $candidate) use ($excludeReal): bool {
+            if (! is_file($candidate)) {
+                return false;
+            }
+
+            return $excludeReal === false || realpath($candidate) !== $excludeReal;
+        };
+
+        $systStub = SYST_PATH . 'Config' . DS . 'stubs' . DS . $path . '.php';
+        if ($isDistinctFile($systStub)) {
+            return $systStub;
+        }
+
+        foreach (self::$registrarPaths['config'] ?? [] as $registrarFile => $names) {
+            if (is_array($names) && in_array($path, $names, true)) {
+                $packageFile = dirname($registrarFile) . DS . $path . '.php';
+                if ($isDistinctFile($packageFile)) {
+                    return $packageFile;
+                }
+            }
+        }
+
+        if (self::$initialized && Services::has('autoloader')) {
+            $appReal = realpath(CONFIG_PATH . $path . '.php');
+
+            foreach (service('locator')->search('Config/' . $path) as $candidate) {
+                $candidateReal = realpath($candidate);
+                if ($appReal !== false && $candidateReal === $appReal) {
+                    continue;
+                }
+
+                if ($isDistinctFile($candidate)) {
+                    return $candidate;
+                }
+            }
         }
 
         return '';
