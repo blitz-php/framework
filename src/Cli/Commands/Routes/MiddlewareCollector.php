@@ -87,7 +87,7 @@ final class MiddlewareCollector
 
         return new MiddlewareFinder(
             $this->createMiddlewareQueue($request),
-            $this->createRouter($request)
+            $this->createRouter($request),
         );
     }
 
@@ -108,7 +108,7 @@ final class MiddlewareCollector
             container: service('container'),
             queue    : [],
             request  : $request,
-            response : service('response')
+            response : service('response'),
         );
 
         $middlwareQueue->register(/** @scrutinizer ignore-type */ config('middlewares'));

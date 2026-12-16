@@ -107,7 +107,7 @@ class MockCache extends BaseHandler implements CacheInterface
     /**
      * {@inheritDoc}
      */
-    public function increment(string $key, int $offset = 1): int|false
+    public function increment(string $key, int $offset = 1): false|int
     {
         $key  = $this->key($key);
         $data = $this->cache[$key] ?: null;
@@ -128,7 +128,7 @@ class MockCache extends BaseHandler implements CacheInterface
     /**
      * {@inheritDoc}
      */
-    public function decrement(string $key, int $offset = 1): int|false
+    public function decrement(string $key, int $offset = 1): false|int
     {
         $key = $this->key($key);
 

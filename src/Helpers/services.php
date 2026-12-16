@@ -48,7 +48,7 @@ if (! function_exists('service')) {
      *
      * @template T
      *
-     * @param string|class-string<T> $name
+     * @param class-string<T>|string $name
      *
      * @return object|T
      */
@@ -65,7 +65,7 @@ if (! function_exists('single_service')) {
      *
      * @template T
      *
-     * @param string|class-string<T> $name
+     * @param class-string<T>|string $name
      *
      * @return object|T
      */
@@ -87,7 +87,7 @@ if (! function_exists('container')) {
      *
      * @template T
      *
-     * @param string|class-string<T>|null $key La clé ou le nom de classe à récupérer depuis le conteneur
+     * @param class-string<T>|string|null $key La clé ou le nom de classe à récupérer depuis le conteneur
      *
      * @return Container|T L'instance du conteneur ou l'instance demandée
      */
@@ -339,9 +339,9 @@ if (! function_exists('redirection')) {
      *
      * Cette fonction effectue une redirection HTTP et termine l'exécution du script.
      *
-     * @param string $uri L'URL de destination
-     * @param string $method La méthode de redirection ('location' ou 'refresh')
-     * @param int|null $code Le code de statut HTTP (par défaut 302)
+     * @param string   $uri    L'URL de destination
+     * @param string   $method La méthode de redirection ('location' ou 'refresh')
+     * @param int|null $code   Le code de statut HTTP (par défaut 302)
      *
      * @return never Cette fonction ne retourne jamais, elle termine l'exécution
      */
@@ -384,8 +384,8 @@ if (! function_exists('back')) {
      * Utilise l'en-tête HTTP Referer pour déterminer l'URL précédente.
      * Si aucune URL précédente n'est disponible, utilise l'URL de secours spécifiée.
      *
-     * @param int $code Le code de statut HTTP de la redirection (par défaut 302)
-     * @param array $headers Les en-têtes HTTP additionnels
+     * @param int   $code     Le code de statut HTTP de la redirection (par défaut 302)
+     * @param array $headers  Les en-têtes HTTP additionnels
      * @param mixed $fallback L'URL de secours si aucune page précédente n'est disponible
      *
      * @return Redirection L'instance de redirection
@@ -427,10 +427,10 @@ if (! function_exists('controller')) {
      *
      * @template TController of BaseController
      *
-     * @param class-string<TController> $controller Le nom complet de la classe du contrôleur
-     * @param ServerRequestInterface|null $request L'instance de requête (null pour utiliser la requête globale)
-     * @param ResponseInterface|null $response L'instance de réponse (null pour utiliser la réponse globale)
-     * @param LoggerInterface|null $logger L'instance de logger (null pour utiliser le logger global)
+     * @param class-string<TController>   $controller Le nom complet de la classe du contrôleur
+     * @param ServerRequestInterface|null $request    L'instance de requête (null pour utiliser la requête globale)
+     * @param ResponseInterface|null      $response   L'instance de réponse (null pour utiliser la réponse globale)
+     * @param LoggerInterface|null        $logger     L'instance de logger (null pour utiliser le logger global)
      *
      * @return TController L'instance du contrôleur initialisée
      *
@@ -462,9 +462,9 @@ if (! function_exists('view_exist')) {
      * Cette fonction est utile pour vérifier l'existence d'une vue avant de l'inclure,
      * ce qui permet d'éviter les erreurs d'inclusion.
      *
-     * @param string $name Le nom de la vue à vérifier
-     * @param string|null $ext L'extension du fichier (null pour utiliser l'extension par défaut)
-     * @param array $options Options additionnelles pour le viewer
+     * @param string      $name    Le nom de la vue à vérifier
+     * @param string|null $ext     L'extension du fichier (null pour utiliser l'extension par défaut)
+     * @param array       $options Options additionnelles pour le viewer
      *
      * @return bool True si la vue existe, false sinon
      */
@@ -537,8 +537,8 @@ if (! function_exists('lang')) {
      * traducteur configuré dans l'application. Les arguments peuvent être passés
      * pour le formatage du message.
      *
-     * @param string $line La clé de traduction à rechercher
-     * @param array $args Les arguments à substituer dans le message traduit
+     * @param string      $line   La clé de traduction à rechercher
+     * @param array       $args   Les arguments à substituer dans le message traduit
      * @param string|null $locale La locale à utiliser (null pour la locale courante)
      *
      * @return string La chaîne traduite
@@ -556,8 +556,8 @@ if (! function_exists('__')) {
      * Cette fonction est un raccourci pour lang() qui préfixe automatiquement
      * la clé avec 'App.' et nettoie le préfixe du résultat.
      *
-     * @param string $line La clé de traduction (sans le préfixe 'App.')
-     * @param array $args Les arguments à substituer dans le message traduit
+     * @param string      $line   La clé de traduction (sans le préfixe 'App.')
+     * @param array       $args   Les arguments à substituer dans le message traduit
      * @param string|null $locale La locale à utiliser (null pour la locale courante)
      *
      * @return string La chaîne traduite

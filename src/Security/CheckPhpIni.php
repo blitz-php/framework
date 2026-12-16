@@ -123,7 +123,7 @@ class CheckPhpIni
 
     /**
      * @internal Utilisé uniquement à des fins de test.
-     * 
+     *
      * @return array<string, array{global: string, current: string, recommended: string, remark: string}>
      */
     public static function checkIni(?string $argument = null): array

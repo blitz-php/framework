@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+/**
+ * This file is part of Blitz PHP framework.
+ *
+ * (c) 2022 Dimitri Sitchet Tomkeu <devcode.dst@gmail.com>
+ *
+ * For the full copyright and license information, please view
+ * the LICENSE file that was distributed with this source code.
+ */
+
 namespace BlitzPHP\Context;
 
 use __PHP_Incomplete_Class;
@@ -69,7 +78,7 @@ final class Context
      *
      * @var callable|null
      */
-    private static $handleUnserializeExceptionsUsing = null;
+    private static $handleUnserializeExceptionsUsing;
 
     /**
      * Crée une nouvelle instance de contexte.
@@ -97,7 +106,7 @@ final class Context
 
     /**
      * Ajoute une ou plusieurs paires clé/valeur dans le contexte public.
-     * 
+     *
      * Alias de {@see self::set()}
      *
      * @param array<string, mixed>|string $key   Clé identifiant la donnée, ou tableau de paires clé/valeur.
@@ -140,7 +149,7 @@ final class Context
 
     /**
      * Ajoute une ou plusieurs paires clé/valeur dans le contexte caché (exclu des logs).
-     * 
+     *
      * Alias de {@see self::setHidden()}
      *
      * @param array<string, mixed>|string $key   Clé identifiant la donnée, ou tableau de paires clé/valeur.

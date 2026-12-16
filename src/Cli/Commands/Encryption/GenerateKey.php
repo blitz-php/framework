@@ -20,6 +20,11 @@ use BlitzPHP\Security\Encryption\Encryption;
  */
 class GenerateKey extends Command
 {
+    /**
+     * @var list<string>
+     */
+    private const VALID_PREFIXES = ['hex2bin', 'base64'];
+
     protected string $group       = 'Sécurité';
     protected string $name        = 'key:generate';
     protected string $description = 'Génère une nouvelle clé de chiffrement et la met dans le fichier `.env`.';
@@ -30,11 +35,6 @@ class GenerateKey extends Command
         '--prefix'    => ['Prefix à ajouter à la clé encodée (doit être hex2bin ou base64).', 'hex2bin'],
         '--show'      => ['Indique qu\'on souhaite afficher la clé générée dans le terminal sans l\'écrire dans le fichier `.env`.'],
     ];
-
-    /**
-     * @var list<string>
-     */
-    private const VALID_PREFIXES = ['hex2bin', 'base64'];
 
     /**
      * {@inheritDoc}
@@ -140,7 +140,7 @@ class GenerateKey extends Command
 
             return false;
         }
-        
+
         return (new DotEnv($envPath))->update(['encryption.key' => $key]);
     }
 }

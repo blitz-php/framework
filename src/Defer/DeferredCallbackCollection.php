@@ -83,7 +83,7 @@ class DeferredCallbackCollection implements ArrayAccess, Countable
     {
         $this->callbacks = array_values(array_filter(
             $this->callbacks,
-            static fn (DeferredCallback $callback): bool => $callback->name !== $name
+            static fn (DeferredCallback $callback): bool => $callback->name !== $name,
         ));
 
         return $this;
@@ -114,6 +114,7 @@ class DeferredCallbackCollection implements ArrayAccess, Countable
         }
 
         $unique = [];
+
         foreach ($pending as $callback) {
             $unique[$callback->name] = $callback;
         }
@@ -245,7 +246,7 @@ class DeferredCallbackCollection implements ArrayAccess, Countable
     public function offsetSet(mixed $offset, mixed $value): void
     {
         if (! $value instanceof DeferredCallback && ! is_callable($value)) {
-            throw new InvalidArgumentException("La valeur doit être un callable ou une instance de DeferredCallback.");
+            throw new InvalidArgumentException('La valeur doit être un callable ou une instance de DeferredCallback.');
         }
 
         $deferred = $value instanceof DeferredCallback ? $value : new DeferredCallback($value);

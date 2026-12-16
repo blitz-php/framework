@@ -45,7 +45,7 @@ class ClearLogs extends Command
         if (! delete_files(STORAGE_PATH . 'logs', htdocs: true)) {
             $this->error(sprintf(
                 'Erreur lors de la suppression des fichiers de logs dans %s.',
-                clean_path(STORAGE_PATH . 'logs')
+                clean_path(STORAGE_PATH . 'logs'),
             ))->eol();
 
             return EXIT_ERROR;
@@ -53,7 +53,7 @@ class ClearLogs extends Command
 
         $this->success(sprintf(
             'Fichiers de logs dans %s nettoyés.',
-            clean_path(STORAGE_PATH . 'logs')
+            clean_path(STORAGE_PATH . 'logs'),
         ));
 
         return EXIT_SUCCESS;

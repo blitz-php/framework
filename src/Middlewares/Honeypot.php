@@ -13,14 +13,14 @@ namespace BlitzPHP\Middlewares;
 
 use BlitzPHP\Exceptions\HoneypotException;
 use GuzzleHttp\Psr7\Utils;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Verifie si le champ Honeypt est vide. si ce n'est pas le cas, il s'agit d'un robot
- * 
+ *
  * @credit <a href="https://codeigniter.com">CodeIgniter4 - CodeIgniter\Filters\Honeypot</a>
  * @credit <a href="https://codeigniter.com">CodeIgniter4 - CodeIgniter\Honeypot\Honeypot</a>
  */
@@ -68,7 +68,7 @@ class Honeypot implements MiddlewareInterface
         return ! in_array($value, [null, false, 0, 0.0, '', '0', []], true);
     }
 
-     /**
+    /**
      * Attaches Honeypot template to response.
      */
     protected function attachHoneypot(ResponseInterface $response): ResponseInterface
@@ -88,7 +88,7 @@ class Honeypot implements MiddlewareInterface
 
         $prepField = $this->prepareTemplate($this->config->template);
 
-        $bodyAfter  = str_ireplace('</form>', $prepField . '</form>', $bodyBefore);
+        $bodyAfter = str_ireplace('</form>', $prepField . '</form>', $bodyBefore);
 
         /* if ($response->getCSP()->enabled() && ($bodyBefore !== $bodyAfter)) {
             // Add style tag for the container tag in the head tag.

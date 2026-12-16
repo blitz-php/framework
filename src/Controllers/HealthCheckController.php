@@ -84,16 +84,16 @@ class HealthCheckController extends BaseController
                 $ok = $container->call($callback);
 
                 if ($ok === false) {
-                    $healthy               = false;
-                    $checkResults[$name]   = 'fail';
-                    $errorMessage        ??= sprintf('La sonde de santé "%s" a échoué.', $name);
+                    $healthy             = false;
+                    $checkResults[$name] = 'fail';
+                    $errorMessage ??= sprintf('La sonde de santé "%s" a échoué.', $name);
                 } else {
                     $checkResults[$name] = 'ok';
                 }
             } catch (Throwable $e) {
                 $healthy             = false;
                 $checkResults[$name] = 'fail';
-                $errorMessage      ??= $e->getMessage();
+                $errorMessage ??= $e->getMessage();
                 service('logger')->error($e);
             }
         }
@@ -196,13 +196,14 @@ class HealthCheckController extends BaseController
         $detailsHtml = '';
         if ($checks !== []) {
             $items = '';
+
             foreach ($checks as $name => $state) {
                 $stateColor = $state === 'ok' ? '#16a34a' : '#dc2626';
                 $items .= sprintf(
                     '<li><span>%s</span><strong style="color:%s">%s</strong></li>',
                     esc((string) $name),
                     $stateColor,
-                    esc(strtoupper($state))
+                    esc(strtoupper($state)),
                 );
             }
             $detailsHtml = '<ul class="checks">' . $items . '</ul>';

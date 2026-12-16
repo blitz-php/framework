@@ -116,8 +116,8 @@ class BodyParser extends BaseMiddleware implements MiddlewareInterface
      * });
      * ```
      *
-     * @param list<string>                  $types  Un tableau de valeurs d'en-tête de type de contenu à faire correspondre. par exemple. application/json
-     * @param Closure(string): (?array)     $parser La fonction de parser. Doit renvoyer un tableau de données à insérer dans la requête.
+     * @param list<string>              $types  Un tableau de valeurs d'en-tête de type de contenu à faire correspondre. par exemple. application/json
+     * @param Closure(string): (?array) $parser La fonction de parser. Doit renvoyer un tableau de données à insérer dans la requête.
      */
     public function addParser(array $types, Closure $parser): static
     {

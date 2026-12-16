@@ -143,7 +143,7 @@ class Pipeline implements PipelineInterface
         $pipeline = array_reduce(
             array_reverse($this->pipes()),
             $this->carry(),
-            $this->prepareDestination($destination)
+            $this->prepareDestination($destination),
         );
 
         $execute = fn (): mixed => $pipeline($this->passable);
@@ -236,7 +236,7 @@ class Pipeline implements PipelineInterface
                     [$name, $parameters] = $this->parsePipeString($pipe);
 
                     $instance = class_exists($name) ? $this->getContainer()->make($name) : throw new InvalidArgumentException(
-                        sprintf("La classe d'étape '%s' du pipeline est introuvable.", $name)
+                        sprintf("La classe d'étape '%s' du pipeline est introuvable.", $name),
                     );
 
                     if (method_exists($instance, $this->method)) {
@@ -248,7 +248,7 @@ class Pipeline implements PipelineInterface
                     }
 
                     throw new InvalidArgumentException(
-                        sprintf("L'étape '%s' doit implémenter la méthode '%s()' ou '__invoke()'.", $name, $this->method)
+                        sprintf("L'étape '%s' doit implémenter la méthode '%s()' ou '__invoke()'.", $name, $this->method),
                     );
                 }
 
@@ -262,7 +262,7 @@ class Pipeline implements PipelineInterface
                     }
                 }
 
-                throw new InvalidArgumentException("Étape de pipeline invalide : une Closure, un callable, un nom de classe ou un objet est attendu.");
+                throw new InvalidArgumentException('Étape de pipeline invalide : une Closure, un callable, un nom de classe ou un objet est attendu.');
             };
         };
     }
@@ -293,7 +293,7 @@ class Pipeline implements PipelineInterface
         }
 
         if (! class_exists(\BlitzPHP\Database\Config\Services::class)) {
-            throw new RuntimeException("Le composant BlitzPHP\\Database est requis pour utiliser withinTransaction().");
+            throw new RuntimeException('Le composant BlitzPHP\\Database est requis pour utiliser withinTransaction().');
         }
 
         return \BlitzPHP\Database\Config\Services::database($this->transactionConnection);

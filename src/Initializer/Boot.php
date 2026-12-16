@@ -24,10 +24,10 @@ use BlitzPHP\Router\Dispatcher;
  *
  * Fournit les méthodes statiques pour démarrer l'application dans différents contextes.
  *
- * @method static int  console(array $paths, string $path_config_file)                                            Démarre l'application en mode console
- * @method static int  klinge(array $paths, string $path_config_file) Démarre l'application en mode klinge (CLI)
- * @method static void test(array $paths, string $path_config_file)                                               Démarre l'application en mode test
- * @method static int        web(array $paths, string $path_config_file)                                                Démarre l'application en mode web
+ * @method static int        console(array $paths, string $path_config_file)                                                                                               Démarre l'application en mode console
+ * @method static int        klinge(array $paths, string $path_config_file) Démarre l'application en mode klinge (CLI)
+ * @method static void       test(array $paths, string $path_config_file)                                                                                                  Démarre l'application en mode test
+ * @method static int        web(array $paths, string $path_config_file)                                                                                                   Démarre l'application en mode web
  * @method static Dispatcher worker(array $paths, string $path_config_file)                                             Démarre l'application en mode worker (FrankenPHP)
  *
  * @codeCoverageIgnore

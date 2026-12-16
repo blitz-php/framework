@@ -14,6 +14,7 @@ namespace BlitzPHP\Cli\Commands\Config;
 use Ahc\Cli\Output\Color;
 use BlitzPHP\Cli\Console\Command;
 use BlitzPHP\Config\Config as ConfigManager;
+use BlitzPHP\Database\Config\Services;
 use BlitzPHP\Debug\Toolbar\Collectors\Config;
 use BlitzPHP\Initializer\Boot;
 use BlitzPHP\Utilities\Iterable\Collection;
@@ -150,7 +151,7 @@ class About extends Command
         ]);
 
         $this->writer->raw(
-            json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL
+            json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL,
         );
     }
 
@@ -202,6 +203,7 @@ class About extends Command
             }
 
             $logHandlers = [];
+
             foreach ((array) config('log.handlers', []) as $k => $v) {
                 $logHandlers[] = $k;
             }
@@ -222,15 +224,15 @@ class About extends Command
             $forceGc      = (bool) config('worker.force_garbage_collection', true);
 
             return [
-                'État FrankenPHP'      => static::format(
+                'État FrankenPHP' => static::format(
                     $workerStatus,
                     console: fn (string $status): string => match ($status) {
-                        'actif'   => $this->color->ok('ACTIF'),
+                        'actif'    => $this->color->ok('ACTIF'),
                         'installe' => $this->color->info('INSTALLE'),
-                        default   => $this->color->warn('NON INSTALLE'),
-                    }
+                        default    => $this->color->warn('NON INSTALLE'),
+                    },
                 ),
-                'Services persistants' => count($persistent),
+                'Services persistants'  => count($persistent),
                 'Ramasse-miettes forcé' => static::format($forceGc, console: $formatEnabledStatus),
             ];
         });
@@ -289,7 +291,7 @@ class About extends Command
      */
     protected function resolveDatabaseSummary(): ?string
     {
-        if (! class_exists(\BlitzPHP\Database\Config\Services::class)) {
+        if (! class_exists(Services::class)) {
             return null;
         }
 

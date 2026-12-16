@@ -24,6 +24,15 @@ use Throwable;
  */
 class ClearSessions extends Command
 {
+    /**
+     * Fichiers système à préserver dans le dossier des sessions.
+     */
+    private const PROTECTED_FILES = [
+        '.gitignore',
+        '.htaccess',
+        'index.html',
+    ];
+
     protected string $group       = 'Housekeeping';
     protected string $service     = 'Service de session';
     protected string $name        = 'sessions:clear';
@@ -32,15 +41,6 @@ class ClearSessions extends Command
         '-a|--all'   => ['Supprime toutes les sessions, y compris celles encore actives.'],
         '-d|--days'  => ["Supprime les sessions inactives depuis plus de N jours (remplace la durée d'expiration)."],
         '-f|--force' => ['Force la suppression sans demander de confirmation (utile avec --all).'],
-    ];
-
-    /**
-     * Fichiers système à préserver dans le dossier des sessions.
-     */
-    private const PROTECTED_FILES = [
-        '.gitignore',
-        '.htaccess',
-        'index.html',
     ];
 
     /**
@@ -65,9 +65,9 @@ class ClearSessions extends Command
         }
 
         $maxLifetime = match (true) {
-            $all                             => 0,
-            $days !== null && $days !== ''   => (int) $days * 86400,
-            default                          => ((int) config('session.expiration', 7200)) ?: 1440,
+            $all                           => 0,
+            $days !== null && $days !== '' => (int) $days * 86400,
+            default                        => ((int) config('session.expiration', 7200)) ?: 1440,
         };
 
         $handler = (string) config('session.handler', File::class);
@@ -101,7 +101,7 @@ class ClearSessions extends Command
                 'Nettoyage des sessions terminé (%d entrée%s traitée%s).',
                 $deleted,
                 $deleted > 1 ? 's' : '',
-                $deleted > 1 ? 's' : ''
+                $deleted > 1 ? 's' : '',
             ));
 
             return EXIT_SUCCESS;
@@ -152,7 +152,7 @@ class ClearSessions extends Command
             $deleted,
             $deleted > 1 ? 's' : '',
             $deleted > 1 ? 's' : '',
-            clean_path($savePath)
+            clean_path($savePath),
         ));
 
         return EXIT_SUCCESS;

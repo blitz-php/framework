@@ -70,7 +70,7 @@ class ConcurrencyLimiter
 
             if ($timeout <= 0 || $remaining <= 0.0) {
                 throw new LimiterTimeoutException(
-                    sprintf('Impossible d\'obtenir un emplacement de concurrence pour [%s] dans le délai imparti (%d s).', $this->name, $timeout)
+                    sprintf('Impossible d\'obtenir un emplacement de concurrence pour [%s] dans le délai imparti (%d s).', $this->name, $timeout),
                 );
             }
 

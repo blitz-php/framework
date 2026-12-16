@@ -36,6 +36,7 @@ use Psr\Http\Message\UriInterface;
 class ServerRequest implements ServerRequestInterface
 {
     use HeaderValidationTrait;
+
     /**
      * Tableau de paramètres analysés à partir de l'URL.
      */
@@ -549,11 +550,8 @@ class ServerRequest implements ServerRequestInterface
         if ($accepted === null) {
             return false;
         }
-        if ($exclude && in_array($accepted, $exclude, true)) {
-            return false;
-        }
 
-        return true;
+        return ! ($exclude && in_array($accepted, $exclude, true));
     }
 
     /**
