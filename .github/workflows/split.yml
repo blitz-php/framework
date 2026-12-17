@@ -1,0 +1,87 @@
+name: Monorepo Subtree Split
+
+on:
+  push:
+    branches:
+      - '2.x'
+      - '3.x'
+    tags:
+      - '2.*'
+      - '3.*'
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 'Branche cible à pousser sur les dépôts miroirs (ex: 2.x). Laisser vide pour la branche courante.'
+        required: false
+        default: ''
+
+concurrency:
+  group: monorepo-split-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  split:
+    name: Split ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    fail-fast: false
+    strategy:
+      matrix:
+        include:
+          - name: annotations
+            prefix: src/Annotations
+          - name: autoloader
+            prefix: src/Autoloader
+          - name: cache
+            prefix: src/Cache
+          - name: contracts
+            prefix: src/Contracts
+          - name: filesystem
+            prefix: src/Filesystem
+          - name: session
+            prefix: src/Session
+          - name: traits
+            prefix: src/Traits
+          - name: translator
+            prefix: src/Translator
+          - name: utilities
+            prefix: src/Utilities
+
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check MONOREPO_SPLIT_TOKEN
+        id: auth
+        env:
+          MONOREPO_SPLIT_TOKEN: ${{ secrets.MONOREPO_SPLIT_TOKEN }}
+        run: |
+          if [ -z "$MONOREPO_SPLIT_TOKEN" ]; then
+            echo "::notice::MONOREPO_SPLIT_TOKEN non configuré — split ignoré (voir .github/MONOREPO.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Split and push to mirror repository
+        if: steps.auth.outputs.enabled == 'true'
+        env:
+          MONOREPO_SPLIT_TOKEN: ${{ secrets.MONOREPO_SPLIT_TOKEN }}
+          INPUT_TARGET_REF: ${{ github.event.inputs.target_ref }}
+        run: |
+          SPLIT_SHA="$(git subtree split --prefix="${{ matrix.prefix }}")"
+          REMOTE_URL="https://x-access-token:${MONOREPO_SPLIT_TOKEN}@github.com/blitz-php/${{ matrix.name }}.git"
+
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TARGET_REF="refs/tags/${GITHUB_REF_NAME}"
+          else
+            TARGET_BRANCH="${INPUT_TARGET_REF:-${GITHUB_REF_NAME}}"
+            TARGET_REF="refs/heads/${TARGET_BRANCH}"
+          fi
+
+          echo "Pushing ${SPLIT_SHA} -> blitz-php/${{ matrix.name }} (${TARGET_REF})"
+          git push "$REMOTE_URL" "${SPLIT_SHA}:${TARGET_REF}"

@@ -1,0 +1,31 @@
+{
+    "name": "blitz-php/contracts",
+    "type": "library",
+    "description": "Contrats (interfaces) utilisés pour Blitz PHP",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Dimitri Sitchet Tomkeu",
+            "email": "devcode.dst@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "BlitzPHP\\Contracts\\": ""
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true
+    },
+    "support": {
+        "issues": "https://github.com/blitz-php/framework/issues",
+        "source": "https://github.com/blitz-php/framework"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

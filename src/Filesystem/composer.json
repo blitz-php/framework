@@ -1,0 +1,45 @@
+{
+    "name": "blitz-php/filesystem",
+    "type": "library",
+    "description": "Systeme de fichier pour Blitz PHP",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Dimitri Sitchet Tomkeu",
+            "email": "devcode.dst@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "blitz-php/traits": "^2.0",
+        "blitz-php/translator": "^2.0",
+        "league/flysystem": "^3.15",
+        "symfony/finder": "^6.0 || ^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "BlitzPHP\\Filesystem\\": ""
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true
+    },
+    "support": {
+        "issues": "https://github.com/blitz-php/framework/issues",
+        "source": "https://github.com/blitz-php/framework"
+    },
+    "suggest": {
+        "ext-ftp": "Requis pour utiliser le pilote FTP Flysystem.",
+        "guzzlehttp/psr7": "Requis pour gérer les fichiers téléchargés (^2.5).",
+        "league/flysystem-aws-s3-v3": "Requis pour utiliser le pilote Flysystem S3 (^3.0).",
+        "league/flysystem-ftp": "Requis pour utiliser le pilote FTP Flysystem (^3.0).",
+        "league/flysystem-sftp-v3": "Requis pour utiliser le pilote Flysystem SFTP (^3.0).",
+        "psr/http-message": "Requis pour permettre à Storage::put d'accepter une StreamInterface (^1.0).",
+        "symfony/filesystem": "Requis pour activer la prise en charge des liens symboliques relatifs (^6.0).",
+        "symfony/mime": "Requis pour activer la prise en charge des extensions de devinettes (^6.0)."
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
