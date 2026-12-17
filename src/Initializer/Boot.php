@@ -18,6 +18,7 @@ use BlitzPHP\Debug\ExceptionManager;
 use BlitzPHP\Event\EventDiscover;
 use BlitzPHP\Loader\DotEnv;
 use BlitzPHP\Router\Dispatcher;
+use BlitzPHP\Spec\Spec;
 
 /**
  * Bootstrap pour l'application
@@ -425,7 +426,9 @@ class Boot
      */
     protected function loadCommonFunctionsMock(): void
     {
-        require_once SYST_PATH . 'Spec/Mock/MockCommon.php';
+        if (class_exists(Spec::class)) {
+            Spec::loadCommonMocks();
+        }
     }
 
     /**

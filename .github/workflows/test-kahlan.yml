@@ -1,4 +1,4 @@
-name: Kahlan
+name: Spec
 
 on:
   push:
@@ -48,5 +48,5 @@ jobs:
           coverage: xdebug
       - name: Install dependencies
         run: composer install --no-interaction
-      - name: Run Kahlan
-        run: vendor/bin/kahlan --reporter=verbose --clover=clover.xml
+      - name: Run Spec
+        run: vendor/bin/spec --reporter=verbose --clover=clover.xml
