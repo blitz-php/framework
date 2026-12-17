@@ -18,6 +18,7 @@ use BlitzPHP\Debug\ExceptionManager;
 use BlitzPHP\Event\EventDiscover;
 use BlitzPHP\Loader\DotEnv;
 use BlitzPHP\Router\Dispatcher;
+use BlitzPHP\Spec\Spec;
 
 /**
  * Bootstrap pour l'application
@@ -73,7 +74,7 @@ class Boot
 
         // Définit les constantes globales si elles n'existent pas déjà
         defined('DS')                 || define('DS', DIRECTORY_SEPARATOR);
-        defined('BLITZ_CORE_VERSION') || define('BLITZ_CORE_VERSION', '1.1.2');
+        defined('BLITZ_CORE_VERSION') || define('BLITZ_CORE_VERSION', '1.2.0');
     }
 
     /**
@@ -425,7 +426,9 @@ class Boot
      */
     protected function loadCommonFunctionsMock(): void
     {
-        require_once SYST_PATH . 'Spec/Mock/MockCommon.php';
+        if (class_exists(Spec::class)) {
+            Spec::loadCommonMocks();
+        }
     }
 
     /**

@@ -42,10 +42,9 @@
     "require-dev": {
         "blitz-php/coding-standard": "^1.6",
         "blitz-php/http-client": "^0.0.2",
+        "blitz-php/spec": "^1.0",
         "filp/whoops": "^2.18",
-        "kahlan/kahlan": "^5.2",
         "mikey179/vfsstream": "^1.6",
-        "mockery/mockery": "^1.6",
         "paragonie/csp-builder": "^3.0",
         "phpmailer/phpmailer": "^7.0",
         "phpstan/extension-installer": "^1.4",
@@ -92,10 +91,10 @@
 		],
         "sa": "@analyze",
         "style": "@cs:fix",
-        "test": "kahlan",
+        "test": "spec",
         "test:cov": [
 			"Composer\\Config::disableProcessTimeout",
-			"kahlan --coverage=3 --reporter=verbose --clover=scrutinizer.xml"
+			"spec --coverage=3 --reporter=verbose --clover=scrutinizer.xml"
 		]
     },
     "scripts-descriptions": {
