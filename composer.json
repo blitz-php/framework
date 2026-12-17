@@ -50,7 +50,7 @@
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.1.46",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "rector/rector": "2.3.6",
+        "rector/rector": "2.9.5",
         "symfony/mailer": "^7.4"
     },
     "autoload": {
