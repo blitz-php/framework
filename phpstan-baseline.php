@@ -566,12 +566,6 @@ $ignoreErrors[] = [
 	'path' => __DIR__ . '/src/Security/Hashing/Hasher.php',
 ];
 $ignoreErrors[] = [
-	'message' => '#^Cannot unset offset string on list\\<int\\>\\.$#',
-	'identifier' => 'unset.offset',
-	'count' => 2,
-	'path' => __DIR__ . '/src/Spec/Mock/MockCache.php',
-];
-$ignoreErrors[] = [
 	'message' => '#^PHPDoc tag @method for method BlitzPHP\\\\Validation\\\\Rule\\:\\:exists\\(\\) return type contains unknown class BlitzPHP\\\\Database\\\\Validation\\\\Rules\\\\Exists\\.$#',
 	'identifier' => 'class.notFound',
 	'count' => 1,
