@@ -27,7 +27,6 @@ return [
             'model'      => 'Model class name',
             'seeder'     => 'Seeder class name',
             'mail'       => 'Mailer class name',
-            'test'       => 'Test name',
             'validation' => 'Validation class name',
         ],
         'commandType'         => 'Command type',

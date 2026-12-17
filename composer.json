@@ -39,7 +39,7 @@
     "require-dev": {
         "blitz-php/coding-standard": "^1.6",
         "blitz-php/http-client": "^0.0.2",
-        "blitz-php/spec": "^1.0",
+        "blitz-php/spec": "^1.1",
         "filp/whoops": "^2.18",
         "mikey179/vfsstream": "^1.6",
         "paragonie/csp-builder": "^3.0",
