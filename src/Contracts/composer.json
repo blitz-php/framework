@@ -23,8 +23,8 @@
         "sort-packages": true
     },
     "support": {
-        "issues": "https://github.com/blitz-php/utilities/issues",
-        "source": "https://github.com/blitz-php/utilities"
+        "issues": "https://github.com/blitz-php/framework/issues",
+        "source": "https://github.com/blitz-php/framework"
     },
     "minimum-stability": "dev",
     "prefer-stable": true

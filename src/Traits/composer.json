@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": "^8.2",
-	    "blitz-php/utilities": "^1.9"
+	    "blitz-php/utilities": "^2.0"
     },
     "autoload": {
         "psr-4": {
@@ -24,8 +24,8 @@
         "sort-packages": true
     },
     "support": {
-        "issues": "https://github.com/blitz-php/traits/issues",
-        "source": "https://github.com/blitz-php/traits"
+        "issues": "https://github.com/blitz-php/framework/issues",
+        "source": "https://github.com/blitz-php/framework"
     },
     "minimum-stability": "dev",
     "prefer-stable": true

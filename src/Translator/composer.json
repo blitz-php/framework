@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": "^8.2",
-	    "blitz-php/autoloader": "^1.2"
+	    "blitz-php/autoloader": "^2.0"
     },
     "autoload": {
         "psr-4": {

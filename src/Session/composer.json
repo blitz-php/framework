@@ -15,7 +15,7 @@
     ],
     "require": {
         "php": "^8.2",
-		"blitz-php/utilities": "^1.9",
+		"blitz-php/utilities": "^2.0",
 		"psr/log": "^3.0"
     },
     "autoload": {

@@ -11,11 +11,7 @@ $commandLine->option('coverage-scrutinizer', 'default', 'scrutinizer.xml');
 
 // Chemins sources pour la couverture
 $namespaces = [
-    'BlitzPHP'             => __DIR__ . '/src',
-    'BlitzPHP\\Autoloader' => __DIR__ . '/vendor/blitz-php/autoloader',
-    'BlitzPHP\\Cache'      => __DIR__ . '/vendor/blitz-php/cache',
-    'BlitzPHP\\Session'    => __DIR__ . '/vendor/blitz-php/session',
-    'BlitzPHP\\Utilities'  => __DIR__ . '/vendor/blitz-php/utilities',
+    'BlitzPHP' => __DIR__ . '/src',
 ];
 
 if (!$this->commandLine()->get('src')) {
