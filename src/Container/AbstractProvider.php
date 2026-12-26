@@ -11,6 +11,10 @@
 
 namespace BlitzPHP\Container;
 
+use BlitzPHP\Cli\Commands\Config\Optimize;
+use BlitzPHP\Cli\Commands\Config\OptimizeClear;
+use ReflectionClass;
+
 /**
  * Classe abstraite pour les fournisseurs de services.
  *
@@ -57,5 +61,29 @@ abstract class AbstractProvider
     public function provides(): array
     {
         return array_keys(static::definitions());
+    }
+
+    /**
+     * Enregistre des tâches d'optimisation et/ou de nettoyage personnalisées
+     * exécutées par `klinge optimize` et `klinge optimize:clear`.
+     *
+     * @param (callable():mixed)|string|null $optimize Nom de commande klinge ou callable d'optimisation.
+     * @param (callable():mixed)|string|null $clear    Nom de commande klinge ou callable de nettoyage.
+     * @param string|null                    $key      Identifiant unique de la tâche (dérivé du nom du provider par défaut).
+     */
+    protected function optimizes(callable|string|null $optimize = null, callable|string|null $clear = null, ?string $key = null): void
+    {
+        if ($key === null || $key === '') {
+            $shortName = (new ReflectionClass($this))->getShortName();
+            $key       = strtolower((string) preg_replace('/Provider$/', '', $shortName));
+        }
+
+        if ($optimize !== null) {
+            Optimize::registerTask($key, $optimize);
+        }
+
+        if ($clear !== null) {
+            OptimizeClear::registerTask($key, $clear);
+        }
     }
 }
