@@ -170,13 +170,7 @@ class ConfigPublish extends Command
      */
     protected function parseSelectedKeys(mixed $option): array
     {
-        if (! is_string($option) || trim($option) === '') {
-            return [];
-        }
-
-        $keys = array_map('trim', explode(',', $option));
-
-        return array_values(array_unique(array_filter($keys, static fn (string $k): bool => $k !== '')));
+        return (new ConfigFileManipulator())->parseKeyList($option);
     }
 
     /**
@@ -186,147 +180,7 @@ class ConfigPublish extends Command
      */
     protected function extractTopLevelConfig(string $source): ?array
     {
-        $tokens        = token_get_all($source);
-        $count         = count($tokens);
-        $offset        = 0;
-        $declares      = [];
-        $uses          = [];
-        $headerComment = '';
-        $entries       = [];
-
-        $inReturn         = false;
-        $arrayDepth       = 0;
-        $braceDepth       = 0;
-        $entryStartOffset = null;
-        $currentKey       = null;
-        $prevSigTokens    = [];
-        $collectingStmt   = null; // 'declare' | 'use' | null
-        $stmtBuffer       = '';
-
-        for ($i = 0; $i < $count; $i++) {
-            $token = $tokens[$i];
-            $id    = is_array($token) ? $token[0] : null;
-            $text  = is_array($token) ? $token[1] : $token;
-            $start = $offset;
-            $offset += strlen($text);
-
-            if (! $inReturn) {
-                if ($collectingStmt !== null) {
-                    $stmtBuffer .= $text;
-                    if ($text === ';') {
-                        if ($collectingStmt === 'declare') {
-                            $declares[] = trim($stmtBuffer);
-                        } else {
-                            $uses[] = [
-                                'statement' => trim($stmtBuffer),
-                                'symbols'   => $this->extractUseSymbols($stmtBuffer),
-                            ];
-                        }
-                        $collectingStmt = null;
-                        $stmtBuffer     = '';
-                    }
-
-                    continue;
-                }
-
-                if ($text === '{') {
-                    $braceDepth++;
-                } elseif ($text === '}') {
-                    $braceDepth = max(0, $braceDepth - 1);
-                }
-
-                if ($braceDepth === 0) {
-                    if ($id === T_DECLARE) {
-                        $collectingStmt = 'declare';
-                        $stmtBuffer     = $text;
-
-                        continue;
-                    }
-                    if ($id === T_USE) {
-                        $collectingStmt = 'use';
-                        $stmtBuffer     = $text;
-
-                        continue;
-                    }
-                    if ($id === T_COMMENT || $id === T_DOC_COMMENT) {
-                        $headerComment .= ($headerComment !== '' ? "\n\n" : '') . trim($text);
-
-                        continue;
-                    }
-                    if ($id === T_RETURN) {
-                        for ($j = $i + 1; $j < $count; $j++) {
-                            $next     = $tokens[$j];
-                            $nextId   = is_array($next) ? $next[0] : null;
-                            $nextText = is_array($next) ? $next[1] : $next;
-
-                            if ($nextId === T_WHITESPACE || $nextId === T_COMMENT || $nextId === T_DOC_COMMENT) {
-                                $offset += strlen($nextText);
-
-                                continue;
-                            }
-
-                            if ($nextId === T_ARRAY) {
-                                $offset += strlen($nextText);
-
-                                continue;
-                            }
-
-                            if ($nextText === '[' || $nextText === '(') {
-                                $offset += strlen($nextText);
-                                $inReturn         = true;
-                                $arrayDepth       = 1;
-                                $entryStartOffset = $offset;
-                                $i                = $j;
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                continue;
-            }
-
-            if ($text === '[' || $text === '(' || $text === '{') {
-                $arrayDepth++;
-            } elseif ($text === ']' || $text === ')' || $text === '}') {
-                $arrayDepth--;
-
-                if ($arrayDepth === 0) {
-                    if ($currentKey !== null && $entryStartOffset !== null) {
-                        $chunk = rtrim(substr($source, $entryStartOffset, $start - $entryStartOffset));
-                        if ($chunk !== '') {
-                            $entries[$currentKey] = rtrim($chunk, ',') . ',';
-                        }
-                    }
-                    break;
-                }
-            } elseif ($arrayDepth === 1) {
-                if ($id === T_DOUBLE_ARROW && $currentKey === null) {
-                    $lastSig = $prevSigTokens[count($prevSigTokens) - 1] ?? null;
-                    if (is_array($lastSig) && $lastSig[0] === T_CONSTANT_ENCAPSED_STRING) {
-                        $currentKey = stripslashes(substr($lastSig[1], 1, -1));
-                    }
-                } elseif ($text === ',' && $currentKey !== null && $entryStartOffset !== null) {
-                    $entries[$currentKey] = rtrim(substr($source, $entryStartOffset, $offset - $entryStartOffset));
-                    $currentKey           = null;
-                    $entryStartOffset     = $offset;
-                    $prevSigTokens        = [];
-
-                    continue;
-                }
-            }
-
-            if ($id !== T_WHITESPACE && $id !== T_COMMENT && $id !== T_DOC_COMMENT) {
-                $prevSigTokens[] = $token;
-            }
-        }
-
-        return [
-            'declares'      => $declares,
-            'uses'          => $uses,
-            'headerComment' => $headerComment,
-            'entries'       => $entries,
-        ];
+        return (new ConfigFileManipulator())->parse($source);
     }
 
     /**
@@ -337,44 +191,7 @@ class ConfigPublish extends Command
      */
     protected function buildReducedConfig(array $parsed, array $keys): string
     {
-        $selectedEntries = [];
-
-        foreach ($keys as $key) {
-            if (isset($parsed['entries'][$key])) {
-                $selectedEntries[] = trim($parsed['entries'][$key], "\r\n");
-            }
-        }
-
-        $body = implode("\n\n", $selectedEntries);
-
-        $usedStatements = [];
-
-        foreach ($parsed['uses'] as $use) {
-            foreach ($use['symbols'] as $symbol) {
-                if (preg_match('/\b' . preg_quote($symbol, '/') . '\b/', $body) === 1) {
-                    $usedStatements[] = $use['statement'];
-                    break;
-                }
-            }
-        }
-
-        $parts = ['<?php'];
-
-        if ($parsed['declares'] !== []) {
-            $parts[] = implode("\n", $parsed['declares']);
-        }
-
-        if ($parsed['headerComment'] !== '') {
-            $parts[] = $parsed['headerComment'];
-        }
-
-        if ($usedStatements !== []) {
-            $parts[] = implode("\n", $usedStatements);
-        }
-
-        $parts[] = "return [\n" . $body . "\n];\n";
-
-        return implode("\n\n", $parts);
+        return (new ConfigFileManipulator())->buildReducedConfig($parsed, $keys);
     }
 
     /**
@@ -384,31 +201,7 @@ class ConfigPublish extends Command
      */
     protected function extractUseSymbols(string $statement): array
     {
-        $clean = trim(preg_replace('/^use\s+(?:(?:function|const)\s+)?/i', '', rtrim($statement, "; \t\r\n")));
-
-        if (preg_match('/^([^{}]+)\{([^}]+)\}$/', $clean, $matches) === 1) {
-            $items = explode(',', $matches[2]);
-        } else {
-            $items = explode(',', $clean);
-        }
-
-        $symbols = [];
-
-        foreach ($items as $item) {
-            $item = trim($item);
-            if ($item === '') {
-                continue;
-            }
-
-            if (preg_match('/\bas\s+([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)$/i', $item, $m) === 1) {
-                $symbols[] = $m[1];
-            } else {
-                $segments  = explode('\\', $item);
-                $symbols[] = trim((string) end($segments));
-            }
-        }
-
-        return $symbols;
+        return (new ConfigFileManipulator())->extractUseSymbols($statement);
     }
 
     /**
