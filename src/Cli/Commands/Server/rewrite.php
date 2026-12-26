@@ -20,7 +20,7 @@
 
 // @codeCoverageIgnoreStart
 // Éviter l’exécution de ce fichier lors de la liste des commandes
-if (PHP_SAPI === 'cli') {
+if (in_array(PHP_SAPI, ['cli', 'phpdbg'], true)) {
     return;
 }
 

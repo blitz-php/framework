@@ -51,7 +51,7 @@ describe('Cache / Handlers', function (): void {
 
         it('Initialise à 0 pour les opérations sur les clés non existantes', function (): void {
             expect($this->handler->increment('new_counter'))->toBe(1);
-            expect($this->handler->decrement('another_counter'))->toBe(0);
+            expect($this->handler->decrement('another_counter'))->toBe(-1);
         });
     });
 

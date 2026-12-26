@@ -29,6 +29,12 @@ function getCollector(string $verb = Method::GET, array $config = [], array $fil
 
     service('autoloader')->addNamespace($config);
 
+    if (array_key_exists('HTTP_HOST', $_SERVER)) {
+        $currentMethod = service('request')->getMethod();
+        Services::resetSingle('request');
+        Services::override(Request::class, service('request')->withMethod($currentMethod));
+    }
+
     $loader = service('locator');
 
     $routing                    = (object) config('routing');
@@ -44,7 +50,17 @@ function setRequestMethod(string $method): void
 
 describe('RouteCollection', function (): void {
     beforeEach(function (): void {
-        // Services::reset(false);
+        $this->originalHttpHost = $_SERVER['HTTP_HOST'] ?? null;
+    });
+
+    afterEach(function (): void {
+        if ($this->originalHttpHost === null) {
+            unset($_SERVER['HTTP_HOST']);
+        } else {
+            $_SERVER['HTTP_HOST'] = $this->originalHttpHost;
+        }
+        Services::resetSingle('request');
+        setRequestMethod(Method::GET);
     });
 
     describe('Ajout de route', function (): void {
@@ -1321,6 +1337,11 @@ describe('RouteCollection', function (): void {
 	});
 
 	describe('Modules', function (): void {
+		afterEach(function (): void {
+			service('autoloader')->removeNamespace('SampleSpace');
+			Services::resetSingle('locator');
+		});
+
 		it('Decouverte des routes de modules', function (): void {
 			$config = ['SampleSpace' => TEST_PATH . 'support/module'];
 

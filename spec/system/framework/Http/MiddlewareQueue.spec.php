@@ -267,7 +267,7 @@ describe('Http / MiddlewareQueue', function (): void {
 			$queue = $this->middleware();
 
 			expect(fn() => $queue->add($one)->add($two)->insertBefore('InvalidClassName', $three))
-				->toThrow(new LogicException("No middleware matching 'InvalidClassName' could be found."));
+				->toThrow(new LogicException("Aucun middleware correspondant à 'InvalidClassName' n'a été trouvé."));
 		});
 
 		it('Insertion avant une classe', function (): void {

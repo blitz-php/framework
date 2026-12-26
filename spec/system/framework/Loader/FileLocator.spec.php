@@ -74,12 +74,18 @@ describe('Loader / FileLocator', function (): void {
 		ReflectionHelper::setPrivateProperty(FileLocator::class, 'locateCache', []);
     });
 
+    afterEach(function (): void {
+        Services::override(Locator::class, $this->trueLocator);
+        Services::resetSingle('translator');
+    });
+
     afterAll(function (): void {
         $this->recursiveDelete($this->tempDir['app']);
         $this->recursiveDelete($this->tempDir['system']);
         $this->recursiveDelete($this->tempDir['module']);
 
-		Services::override(Locator::class, $this->trueLocator);
+        Services::override(Locator::class, $this->trueLocator);
+        Services::resetSingle('translator');
     });
 
     describe('locateFiles', function (): void {

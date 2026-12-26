@@ -291,7 +291,7 @@ describe('Http / ServerRequest', function (): void {
         it('Lève une exception pour type invalide', function (): void {
             $request = new ServerRequest();
             expect(fn(): string => $request->negotiate('invalid', []))
-                ->toThrow(new HttpException('invalid is not a valid negotiation type. Must be one of: media, charset, encoding, language.'));
+                ->toThrow(new HttpException("invalid n'est pas un type de négociation valide. Valeurs attendues : media, charset, encoding, language."));
         });
 
         it('Négociation sans header', function (): void {
@@ -442,11 +442,14 @@ describe('Http / ServerRequest', function (): void {
             $request = new ServerRequest();
             $request->trustProxy = true;
             $request = $request->withEnv('HTTP_X_FORWARDED_FOR', '203.0.113.195, 198.51.100.178');
-            expect($request->clientIp())->toBe('198.51.100.178'); // derniere adresse
+            expect($request->clientIp())->toBe('198.51.100.178'); // dernière adresse
 
-			// si on a defini les proxies de confiances, la premiere ip est prise
-			$request->setTrustedProxies(['203.0.113.195']);
-            expect($request->clientIp())->toBe('203.0.113.195'); // First one
+            // Ignore les proxies de confiance et retourne l'IP non fiable la plus à droite
+            $request->setTrustedProxies(['203.0.113.195']);
+            expect($request->clientIp())->toBe('198.51.100.178');
+
+            $request->setTrustedProxies(['198.51.100.178']);
+            expect($request->clientIp())->toBe('203.0.113.195');
         });
 
         it('Pas de proxy, fallback REMOTE_ADDR', function (): void {

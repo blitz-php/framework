@@ -89,7 +89,7 @@ describe('Debug / Iterator', function (): void {
     it('retourne un message si aucun résultat', function (): void {
         $report = $this->iterator->getReport();
 
-        expect($report)->toBe('No results to display.');
+        expect($report)->toBe('Aucun résultat à afficher.');
     });
 
     it('gère différentes itérations', function (): void {

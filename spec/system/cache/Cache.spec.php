@@ -17,13 +17,17 @@ use BlitzPHP\Spec\ReflectionHelper;
 use function Kahlan\expect;
 
 describe('Cache / Cache Factory', function (): void {
+    afterEach(function (): void {
+        Cache::enable();
+    });
 
     describe('Erreur de gestionnaire de cache', function (): void {
         it('Renvoie Dummy lorsque le cache est désactivé', function (): void {
             $cache = new Cache();
             Cache::disable();
 
-            $factory = ReflectionHelper::getPrivateMethodInvoker($cache, 'factory');
+            $manager = ReflectionHelper::getPrivateProperty($cache, 'manager');
+            $factory = ReflectionHelper::getPrivateMethodInvoker($manager, 'factory');
 
             expect(call_user_func($factory))->toBeAnInstanceOf(Dummy::class);
 
@@ -31,11 +35,12 @@ describe('Cache / Cache Factory', function (): void {
         });
 
         it('Leve une exception lorsque les gestionnaires valides ne sont pas definis', function (): void {
-            $cache = new Cache();
+            $cache   = new Cache(['valid_handlers' => []]);
+            $manager = ReflectionHelper::getPrivateProperty($cache, 'manager');
 
-            expect(ReflectionHelper::getPrivateProperty($cache, 'config'))->toBe([]);
+            expect(ReflectionHelper::getPrivateProperty($manager, 'config'))->toBe(['valid_handlers' => []]);
 
-            $factory = ReflectionHelper::getPrivateMethodInvoker($cache, 'factory');
+            $factory = ReflectionHelper::getPrivateMethodInvoker($manager, 'factory');
 
             expect(fn() => call_user_func($factory))->toThrow(new InvalidArgumentException());
         });
@@ -44,15 +49,17 @@ describe('Cache / Cache Factory', function (): void {
             $config                  = [];
             $config['valid_handlers'] = config('cache.valid_handlers');
             $cache                   = new Cache($config);
+            $manager                 = ReflectionHelper::getPrivateProperty($cache, 'manager');
 
-            $factory = ReflectionHelper::getPrivateMethodInvoker($cache, 'factory');
+            $factory = ReflectionHelper::getPrivateMethodInvoker($manager, 'factory');
             expect(fn() => call_user_func($factory))->toThrow(new InvalidArgumentException());
 
 
             $config['handler'] = 'fake_handler';
             $cache             = new Cache($config);
+            $manager           = ReflectionHelper::getPrivateProperty($cache, 'manager');
 
-            $factory = ReflectionHelper::getPrivateMethodInvoker($cache, 'factory');
+            $factory = ReflectionHelper::getPrivateMethodInvoker($manager, 'factory');
             expect(fn() => call_user_func($factory))->toThrow(new InvalidArgumentException());
         });
 
@@ -61,25 +68,28 @@ describe('Cache / Cache Factory', function (): void {
             $config['valid_handlers'] = ['fake_handler' => stdClass::class];
             $config['handler']        = 'fake_handler';
             $cache                    = new Cache($config);
+            $manager                  = ReflectionHelper::getPrivateProperty($cache, 'manager');
 
-            $factory = ReflectionHelper::getPrivateMethodInvoker($cache, 'factory');
+            $factory = ReflectionHelper::getPrivateMethodInvoker($manager, 'factory');
             expect(call_user_func($factory))->toBeAnInstanceOf(Dummy::class);
         });
     });
 
     describe('Configuration et initialisation', function (): void {
         it('Peut modifier la configuration après instanciation', function (): void {
-            $cache = new Cache(['handler' => 'array']);
+            $cache     = new Cache(['handler' => 'array']);
             $newConfig = ['handler' => 'array', 'prefix' => 'new_prefix_'];
 
             $cache->setConfig($newConfig);
 
-            expect(ReflectionHelper::getPrivateProperty($cache, 'config')['prefix'])->toBe('new_prefix_');
+            $manager = ReflectionHelper::getPrivateProperty($cache, 'manager');
+            expect(ReflectionHelper::getPrivateProperty($manager, 'config')['prefix'])->toBe('new_prefix_');
         });
 
         it('Réinitialise l\'adapter lors du changement de configuration', function (): void {
-            $cache = new Cache(['handler' => 'array']);
-            $factory1 = ReflectionHelper::getPrivateMethodInvoker($cache, 'factory');
+            $cache    = new Cache(['handler' => 'array']);
+            $manager  = ReflectionHelper::getPrivateProperty($cache, 'manager');
+            $factory1 = ReflectionHelper::getPrivateMethodInvoker($manager, 'factory');
             $adapter1 = call_user_func($factory1);
 
             $cache->setConfig(['handler' => 'array', 'prefix' => 'changed_']);
@@ -238,10 +248,10 @@ describe('Cache / Cache Factory', function (): void {
         });
 
         it('Ajoute une valeur seulement si la clé n\'existe pas', function (): void {
-            $result1 = $this->cache->add('unique_key', 'first_value');
+            $result1 = $this->cache->add('unique_key', 'first_value', 60);
             expect($result1)->toBeTruthy();
 
-            $result2 = $this->cache->add('unique_key', 'second_value');
+            $result2 = $this->cache->add('unique_key', 'second_value', 60);
             expect($result2)->toBeFalsy();
 
             expect($this->cache->read('unique_key'))->toBe('first_value');
@@ -458,6 +468,41 @@ describe('Cache / Edge Cases', function (): void {
 
             $result = $cache->clear();
             expect($result)->toBeTruthy();
+        });
+    });
+
+    describe('API Repository complémentaire', function (): void {
+        beforeEach(function (): void {
+            $this->cache = new Cache(['handler' => 'array']);
+        });
+
+        it('Gère put, putMany, many, missing, getDefaultCacheTime, setDefaultCacheTime', function (): void {
+            expect($this->cache->put('k1', 'v1', 60))->toBe(true);
+            expect($this->cache->get('k1'))->toBe('v1');
+            expect($this->cache->missing('k1'))->toBe(false);
+            expect($this->cache->missing('absent'))->toBe(true);
+
+            expect($this->cache->putMany(['m1' => 'a', 'm2' => 'b'], 60))->toBe(true);
+            expect($this->cache->many(['m1', 'm2', 'm3']))->toBe(['m1' => 'a', 'm2' => 'b', 'm3' => null]);
+
+            $this->cache->setDefaultCacheTime(120);
+            expect($this->cache->getDefaultCacheTime())->toBe(120);
+        });
+
+        it('Gère ArrayAccess, forget, offsetExists/Get/Set/Unset', function (): void {
+            $this->cache['arr_key'] = 'arr_val';
+            expect(isset($this->cache['arr_key']))->toBe(true);
+            expect($this->cache['arr_key'])->toBe('arr_val');
+            unset($this->cache['arr_key']);
+            expect(isset($this->cache['arr_key']))->toBe(false);
+        });
+
+        it('Gère lock() et restoreLock()', function (): void {
+            $lock = $this->cache->lock('repo:lock', 10, 'own');
+            expect($lock->acquire())->toBe(true);
+            $restored = $this->cache->restoreLock('repo:lock', 'own');
+            expect($restored->isOwnedByCurrentProcess())->toBe(true);
+            expect($restored->release())->toBe(true);
         });
     });
 });

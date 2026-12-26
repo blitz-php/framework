@@ -44,6 +44,11 @@ describe('Commandes / ClearLog', function (): void {
 
     beforeEach(function (): void {
         COH::setUp();
+
+        $path = STORAGE_PATH . 'logs' . DS . "log-{$this->date}.log";
+        if (is_file($path)) {
+            @unlink($path);
+        }
     });
 
     afterEach(function (): void {
@@ -56,12 +61,12 @@ describe('Commandes / ClearLog', function (): void {
         $this->createDummyLogFiles();
 		expect(file_exists(STORAGE_PATH . 'logs' . DS . "log-{$this->date}.log"))->toBeTruthy();
 
-        command('logs:clear -force');
+        command('logs:clear --force');
 
 		expect(file_exists(STORAGE_PATH . 'logs' . DS . "log-{$this->date}.log"))->toBeFalsy();
 
 		expect(COH::buffer())->toMatch(
-			static fn ($actual): bool => str_contains($actual, 'Fichiers de logs dans ' . clean_path(STORAGE_PATH . 'logs'). ' netoyés.')
+			static fn ($actual): bool => str_contains($actual, 'Fichiers de logs dans ' . clean_path(STORAGE_PATH . 'logs'). ' nettoyés.')
 		);
 	});
 });

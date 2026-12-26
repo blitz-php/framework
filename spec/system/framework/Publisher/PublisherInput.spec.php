@@ -116,7 +116,7 @@ describe('Publisher / PublisherInput', function (): void {
 		skipIf(!Helpers::isConnected());
 
 		$publisher = new Publisher();
-        $publisher->addUri('https://raw.githubusercontent.com/blitz-php/framework/devs/composer.json');
+        $publisher->addUri('https://raw.githubusercontent.com/blitz-php/framework/1.x/composer.json');
 
         $scratch = ReflectionHelper::getPrivateProperty($publisher, 'scratch');
 
@@ -128,8 +128,8 @@ describe('Publisher / PublisherInput', function (): void {
 
 		$publisher = new Publisher();
         $publisher->addUris([
-			'https://raw.githubusercontent.com/blitz-php/framework/devs/LICENSE',
-			'https://raw.githubusercontent.com/blitz-php/framework/devs/composer.json'
+			'https://raw.githubusercontent.com/blitz-php/framework/1.x/LICENSE',
+			'https://raw.githubusercontent.com/blitz-php/framework/1.x/composer.json'
 		]);
 
         $scratch = ReflectionHelper::getPrivateProperty($publisher, 'scratch');

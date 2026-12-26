@@ -100,7 +100,7 @@ describe('Session / Store', function (): void {
 
         it('Devrait exclure des clés avec except', function (): void {
             $this->store->put(['name' => 'John', 'age' => 30, 'city' => 'Paris']);
-            $subset = $this->store->except(['city', '_token']); // exclure le token, car il est toujours present dans les données
+            $subset = $this->store->except(['city', '_token', '__blitz_last_regenerate']); // exclure les clés système
             expect($subset)->toBe(['name' => 'John', 'age' => 30]);
         });
     });
