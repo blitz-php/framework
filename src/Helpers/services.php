@@ -603,8 +603,6 @@ if (! function_exists('event')) {
      * - Sans argument : retourne l'instance partagée de {@see EventManager}.
      * - Avec un nom ou une instance {@see EventInterface} : déclenche l'événement via `emit()` et retourne son résultat.
      *
-     * @param array|object|null $args
-     *
      * @return ($event is null ? EventManager : mixed)
      */
     function event(EventInterface|string|null $event = null, mixed $target = null, array|object|null $args = null): mixed
