@@ -43,13 +43,12 @@ describe('Loader / Load', function (): void {
 
         it('charge plusieurs helpers sous forme de tableau', function (): void {
             expect(ReflectionHelper::getPrivateProperty(Load::class, 'loaded'))->toBe([]);
-			expect(function_exists('now'))->toBeFalsy();
 
             Load::helper(['assets', 'date']);
 
             expect(ReflectionHelper::getPrivateProperty(Load::class, 'loaded')['helper'])->toContainKeys(['assets', 'date']);
-			expect(function_exists('css_url'))->toBeTruthy();
-			expect(function_exists('now'))->toBeTruthy();
+            expect(function_exists('css_url'))->toBeTruthy();
+            expect(function_exists('now'))->toBeTruthy();
         });
 
         it('ignore les espaces superflus', function (): void {

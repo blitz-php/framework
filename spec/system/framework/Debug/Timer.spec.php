@@ -63,7 +63,7 @@ describe('Debug / Timer', function (): void {
 	it('Leve une execption si on essaie de stopper un timer non demarrer', function (): void {
 		$timer = new Timer();
 
-		expect(fn(): Timer => $timer->stop('test1'))->toThrow(new RuntimeException());
+		expect(fn(): Timer => $timer->stop('test1'))->toThrow(new \BlitzPHP\Exceptions\RuntimeException());
 	});
 
 	it('Utilisation du helper', function (): void {

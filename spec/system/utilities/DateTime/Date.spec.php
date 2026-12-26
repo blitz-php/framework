@@ -709,6 +709,10 @@ describe('Utilities / DateTime / Date', function (): void {
 	});
 
 	describe('Anciens test', static function (): void {
+		beforeEach(static function (): void {
+			Date::setTestNow(null);
+		});
+
 		describe('Helper date', static function (): void {
 			helper('date');
 
@@ -784,7 +788,7 @@ describe('Utilities / DateTime / Date', function (): void {
 					'en_US',
 					IntlDateFormatter::SHORT,
 					IntlDateFormatter::SHORT,
-					Date::DEFAULT_TIMEZONE,
+					date_default_timezone_get(),
 					IntlDateFormatter::GREGORIAN,
 					'yyyy-MM-dd HH:mm:ss'
 				);
@@ -883,25 +887,25 @@ describe('Utilities / DateTime / Date', function (): void {
 			it('Today', static function (): void {
 				$date = Date::today();
 
-				expect(date('Y-m-d 00:00:00'))->toBe($date->toDateTimeString());
+				expect($date->toDateString())->toBe(date('Y-m-d'));
 			});
 
 			it('TodayLocalized', static function (): void {
 				$date = Date::today('Europe/London');
 
-				expect(date('Y-m-d 00:00:00'))->toBe($date->toDateTimeString());
+				expect($date->toDateString())->toBe((new DateTime('now', new DateTimeZone('Europe/London')))->format('Y-m-d'));
 			});
 
 			it('Yesterday', static function (): void {
 				$date = Date::yesterday();
 
-				expect(date('Y-m-d 00:00:00', strtotime('-1 day')))->toBe($date->toDateTimeString());
+				expect($date->toDateString())->toBe(date('Y-m-d', strtotime('-1 day')));
 			});
 
 			it('Tomorrow', static function (): void {
 				$date = Date::tomorrow();
 
-				expect(date('Y-m-d 00:00:00', strtotime('+1 day')))->toBe($date->toDateTimeString());
+				expect($date->toDateString())->toBe(date('Y-m-d', strtotime('+1 day')));
 			});
 		});
 

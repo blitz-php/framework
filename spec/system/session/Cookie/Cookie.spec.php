@@ -84,7 +84,7 @@ describe('Session / Cookie / Cookie', function (): void {
         it('Devrait rejeter une valeur SameSite invalide', function (): void {
             expect(function (): void {
                 new Cookie('test', 'value', null, null, null, null, null, 'Invalid');
-            })->toThrow(new InvalidArgumentException('Samesite value must be either of: Lax, Strict, None'));
+            })->toThrow(new InvalidArgumentException("La valeur SameSite doit être l'une des suivantes : Lax, Strict, None"));
         });
     });
 

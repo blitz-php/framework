@@ -67,6 +67,7 @@ describe('Http / ServerRequestFactory', function (): void {
 				'PHP_SELF'               => '/index.php',
 				'REQUEST_URI'            => '/posts/add',
 				'HTTP_X_FORWARDED_PROTO' => 'https',
+				'REMOTE_ADDR'            => '127.0.0.1',
 			];
 			$request = ServerRequestFactory::fromGlobals($server);
 
@@ -74,7 +75,10 @@ describe('Http / ServerRequestFactory', function (): void {
 			expect($request->getUri()->getScheme())->toBe('http');
 
 			$request->setTrustedProxies([]);
-			// Oui, même le fait de définir une liste vide de proxies fait l'affaire.
+			expect($request->scheme())->toBe('http');
+			expect($request->getUri()->getScheme())->toBe('http');
+
+			$request->setTrustedProxies(['127.0.0.1']);
 			expect($request->scheme())->toBe('https');
 			expect($request->getUri()->getScheme())->toBe('https');
 		});

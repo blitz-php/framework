@@ -449,7 +449,7 @@ if (! function_exists('docs_url')) {
         if (is_localfile($name)) {
             $filename = WEBROOT . 'docs' . DS . $name;
 
-            return site_url() . 'docs/' . $name . ((file_exists($filename && $add_version)) ? '?v=' . filemtime($filename) : '');
+            return site_url() . 'docs/' . $name . ((file_exists($filename) && $add_version) ? '?v=' . filemtime($filename) : '');
         }
 
         return $name;

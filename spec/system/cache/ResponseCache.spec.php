@@ -134,6 +134,7 @@ describe('Cache / ResponseCache', function (): void {
 				'implements' => [StreamInterface::class],
 				'stubMethods' => [
 					'getContents' => '{"data": "test"}',
+					'__toString'  => '{"data": "test"}',
 				],
 			]);
 			$response = Double::instance([
@@ -185,6 +186,7 @@ describe('Cache / ResponseCache', function (): void {
 				'implements' => [StreamInterface::class],
 				'stubMethods' => [
 					'getContents' => '{"data": "test"}',
+					'__toString'  => '{"data": "test"}',
 				],
 			]);
 			$response = Double::instance([

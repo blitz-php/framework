@@ -200,7 +200,7 @@ class LockManager implements LockProviderInterface
         $validHandlers = $this->config['valid_handlers'] ?? self::$validHandlers;
 
         if (! is_array($validHandlers) || ! array_key_exists($name, $validHandlers)) {
-            throw LockException::forUnsupportedHandler($name);
+            throw LockException::unsupportedHandler($name);
         }
 
         $handlerConfig = $this->buildHandlerConfig($name);
@@ -208,7 +208,7 @@ class LockManager implements LockProviderInterface
         $handler       = new $class();
 
         if (! $handler instanceof LockHandlerInterface) {
-            throw LockException::forUnsupportedHandler($name);
+            throw LockException::unsupportedHandler($name);
         }
 
         $initialized = false;
@@ -226,18 +226,18 @@ class LockManager implements LockProviderInterface
         $fallback = $this->config['fallback_handler'] ?? null;
 
         if (! is_string($fallback) || $fallback === '' || $fallback === $name) {
-            throw LockException::forUnsupportedHandler($name);
+            throw LockException::unsupportedHandler($name);
         }
 
         if (! array_key_exists($fallback, $validHandlers)) {
-            throw LockException::forUnsupportedHandler($fallback);
+            throw LockException::unsupportedHandler($fallback);
         }
 
         $fallbackClass   = $validHandlers[$fallback];
         $fallbackHandler = new $fallbackClass();
 
         if (! $fallbackHandler instanceof LockHandlerInterface || ! $fallbackHandler->init($this->buildHandlerConfig($fallback))) {
-            throw LockException::forUnsupportedHandler($fallback);
+            throw LockException::unsupportedHandler($fallback);
         }
 
         return $fallbackHandler;

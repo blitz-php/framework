@@ -207,10 +207,10 @@ describe('Debug / ExceptionManager', function (): void {
         allow('Misc::isAjaxRequest')->toBeCalled()->andReturn(true);
 
         $mockRequest = Double::instance([
-			'implements' => [RequestInterface::class],
-			'stubMethods' => [
-				'isJson' => false,
-			],
+            'extends'     => \BlitzPHP\Http\Request::class,
+            'stubMethods' => [
+                'isJson' => false,
+            ],
         ]);
 		Services::injectMock('request', $mockRequest);
 

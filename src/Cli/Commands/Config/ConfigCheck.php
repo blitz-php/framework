@@ -72,7 +72,7 @@ class ConfigCheck extends Command
                 $options['fg'] = Color::PURPLE;
             }
 
-            $this->justify($key, $this->formatValue($value), ['second' => $options]);
+            $this->justify($key, $value, ['second' => $options]);
         }
 
         return EXIT_SUCCESS;

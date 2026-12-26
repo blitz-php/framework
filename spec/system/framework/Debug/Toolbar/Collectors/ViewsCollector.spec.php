@@ -83,11 +83,11 @@ describe('Debug / Toolbar / Collectors / ViewsCollector', function (): void {
         $varData = $collector->getVarData();
 
         expect($varData)->toBeAn('array');
-        expect($varData)->toContainKey('Données de la vues');
-        expect($varData['Données de la vues'])->toContainKey('title');
-        expect($varData['Données de la vues'])->toContainKey('user');
-        expect($varData['Données de la vues'])->toContainKey('messages');
-        expect($varData['Données de la vues'])->not->toContainKey('errors');
+        expect($varData)->toContainKey('Données des vues');
+        expect($varData['Données des vues'])->toContainKey('title');
+        expect($varData['Données des vues'])->toContainKey('user');
+        expect($varData['Données des vues'])->toContainKey('messages');
+        expect($varData['Données des vues'])->not->toContainKey('errors');
     });
 
     it('retourne un tableau vide quand toutes les données sont des ErrorBag', function (): void {
@@ -101,7 +101,7 @@ describe('Debug / Toolbar / Collectors / ViewsCollector', function (): void {
 
         $varData = $collector->getVarData();
 
-        expect($varData)->toBe(['Données de la vues' => []]);
+        expect($varData)->toBe(['Données des vues' => []]);
     });
 
     it('retourne la valeur correcte du badge', function (): void {
@@ -167,9 +167,9 @@ describe('Debug / Toolbar / Collectors / ViewsCollector', function (): void {
 
         $varData = $collector->getVarData();
 
-        expect($varData['Données de la vues'])->toContainKey('data');
-        expect($varData['Données de la vues'])->toContainKey('array_data');
-        expect($varData['Données de la vues'])->not->toContainKey('errors');
-        expect($varData['Données de la vues'])->not->toContainKey('more_errors');
+        expect($varData['Données des vues'])->toContainKey('data');
+        expect($varData['Données des vues'])->toContainKey('array_data');
+        expect($varData['Données des vues'])->not->toContainKey('errors');
+        expect($varData['Données des vues'])->not->toContainKey('more_errors');
     });
 });

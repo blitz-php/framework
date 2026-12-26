@@ -133,7 +133,7 @@ describe('Debug / Logger', function (): void {
     });
 
     it('met en cache les logs en mode debug', function (): void {
-        $logger = new Logger(true);
+        $logger = new Logger([], true);
 
         $logger->info('Test message');
         $logger->error('Error message');
@@ -146,7 +146,7 @@ describe('Debug / Logger', function (): void {
     });
 
     it('ne met pas en cache les logs en mode production', function (): void {
-        $logger = new Logger(false);
+        $logger = new Logger([], false);
 
         $logger->info('Test message');
 

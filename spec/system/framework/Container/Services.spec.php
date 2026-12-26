@@ -215,7 +215,7 @@ describe('Container / Services', function (): void {
         });
 
         it('viewer retourne instance', function (): void {
-            $viewer = Services::viewer(false);
+            $viewer = Services::viewer([], false);
             expect($viewer)->toBeAnInstanceOf(View::class);
         });
 
