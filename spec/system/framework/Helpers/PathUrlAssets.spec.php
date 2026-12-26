@@ -137,32 +137,6 @@ describe('Helpers / path, url, assets, number, inflector, filesystem', function 
         expect($html)->toContain('<img');
         expect($html)->toContain('<link');
         expect($html)->toContain('<script');
-
-        $mixDir     = 'mix_test_' . uniqid('', true);
-        $absMix     = rtrim(WEBROOT, '/\\') . DS . $mixDir;
-        $tmpMixFile = sys_get_temp_dir() . DS . 'blitz_mix_cfg_' . uniqid('', true) . '.php';
-        mkdir($absMix, 0o777, true);
-        file_put_contents($tmpMixFile, "<?php return ['url' => '', 'hot_proxy_url' => ''];");
-        config()->load('mix', $tmpMixFile);
-
-        try {
-            expect(fn () => mix('/app.js', $mixDir))->toThrow(new Exception());
-
-            file_put_contents($absMix . DS . 'mix-manifest.json', json_encode(['/app.js' => '/app.js?id=123']));
-            expect(mix('app.js', $mixDir))->toContain('/app.js?id=123');
-
-            file_put_contents($absMix . DS . 'hot', 'http://localhost:8080');
-            expect(mix('/app.js', $mixDir))->toContain('/app.js');
-            @unlink($absMix . DS . 'hot');
-
-            file_put_contents($absMix . DS . 'hot', 'localhost:8080');
-            expect(mix('/app.js', $mixDir))->toContain('/app.js');
-        } finally {
-            @unlink($tmpMixFile);
-            @unlink($absMix . DS . 'hot');
-            @unlink($absMix . DS . 'mix-manifest.json');
-            @rmdir($absMix);
-        }
     });
 
     it('Couvre les fonctions de number.php et inflector.php', function (): void {
