@@ -14,6 +14,8 @@ namespace BlitzPHP\Cli\Commands\Config;
 use Ahc\Cli\Output\Color;
 use BlitzPHP\Cli\Console\Command;
 use BlitzPHP\Config\Config as ConfigManager;
+use BlitzPHP\Container\Container;
+use BlitzPHP\Container\Services as ContainerServices;
 use BlitzPHP\Database\Config\Services;
 use BlitzPHP\Debug\Toolbar\Collectors\Config;
 use BlitzPHP\Initializer\Boot;
@@ -188,8 +190,9 @@ class About extends Command
 
         static::addToSection('Cache', fn (): array => [
             'Config'       => static::format(ConfigManager::isCached(), console: $formatCachedStatus),
-            'Localisateur' => static::format((bool) config('optimize.locator_cache_enabled', false), console: $formatCachedStatus),
-            'Vues'         => static::format($this->hasPhpFiles(storage_path('framework/cache/views')), console: $formatCachedStatus),
+            'Conteneur'    => static::format(Container::isCompiled(), console: $formatCachedStatus),
+            'Localisateur' => static::format(ContainerServices::isLocatorCached(), console: $formatCachedStatus),
+            'Vues'         => static::format($this->hasCachedViews(), console: $formatCachedStatus),
             'OPcache'      => static::format($this->isOpcacheEnabled(), console: $formatEnabledStatus),
         ]);
 
@@ -252,6 +255,42 @@ class About extends Command
         $files = glob($path . '/*.php');
 
         return is_array($files) && $files !== [];
+    }
+
+    /**
+     * Détermine si des vues compilées existent dans les répertoires de cache standards.
+     */
+    protected function hasCachedViews(): bool
+    {
+        $directories = [
+            storage_path('framework/cache/views'),
+            VIEW_CACHE_PATH . 'blade',
+            VIEW_CACHE_PATH . 'twig',
+            VIEW_CACHE_PATH . 'smarty' . DS . 'compile',
+            TEMP_PATH . 'views',
+        ];
+
+        foreach ($directories as $directory) {
+            if (! is_dir($directory)) {
+                continue;
+            }
+
+            $files = glob(rtrim($directory, '/\\') . '/*');
+            if (! is_array($files)) {
+                continue;
+            }
+
+            foreach ($files as $file) {
+                $name = strtolower(basename($file));
+                if (in_array($name, ['.gitignore', '.htaccess', 'index.html'], true)) {
+                    continue;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

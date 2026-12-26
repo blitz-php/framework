@@ -13,6 +13,7 @@ namespace BlitzPHP\Initializer;
 
 use BadFunctionCallException;
 use BlitzPHP\Cli\Console\Console;
+use BlitzPHP\Container\Container;
 use BlitzPHP\Container\Services;
 use BlitzPHP\Debug\ExceptionManager;
 use BlitzPHP\Event\EventDiscover;
@@ -221,6 +222,7 @@ class Boot
         $this->loadAutoloader();
 
         $this->initializeKint();
+        $this->bypassOptimizationCachesForMaintenanceCommands();
         $this->setupApplication();
 
         $this->initializeDispatcher();
@@ -487,6 +489,44 @@ class Boot
                 . 'doivent être désactivés dans Config\\optimize en mode Worker.';
 
             exit(EXIT_ERROR);
+        }
+    }
+
+    /**
+     * Contourne en mémoire les caches compilés lors des commandes d'optimisation ou de nettoyage
+     * afin d'éviter qu'un cache obsolète n'empêche la découverte ou l'exécution de la commande.
+     */
+    protected function bypassOptimizationCachesForMaintenanceCommands(): void
+    {
+        $maintenanceCommands = [
+            'optimize',
+            'optimize:clear',
+            'config:cache',
+            'config:clear',
+            'container:cache',
+            'container:clear',
+            'cache:clear',
+        ];
+
+        $argv = $_SERVER['argv'] ?? [];
+        if (! is_array($argv)) {
+            return;
+        }
+
+        $command = null;
+
+        foreach (array_slice($argv, 1) as $arg) {
+            if (! is_string($arg) || $arg === '' || str_starts_with($arg, '-')) {
+                continue;
+            }
+
+            $command = $arg;
+            break;
+        }
+
+        if ($command !== null && in_array($command, $maintenanceCommands, true)) {
+            Container::disableCompilation(true);
+            Services::disableLocatorCache(true);
         }
     }
 
