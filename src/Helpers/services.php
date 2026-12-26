@@ -15,6 +15,7 @@ use BlitzPHP\Config\Config;
 use BlitzPHP\Container\Container;
 use BlitzPHP\Container\Services;
 use BlitzPHP\Context\Context;
+use BlitzPHP\Contracts\Event\EventInterface;
 use BlitzPHP\Contracts\Lock\LockInterface;
 use BlitzPHP\Contracts\Session\CookieInterface;
 use BlitzPHP\Contracts\Session\CookieManagerInterface;
@@ -23,6 +24,7 @@ use BlitzPHP\Debug\Logger;
 use BlitzPHP\Debug\Timer;
 use BlitzPHP\Defer\DeferredCallback;
 use BlitzPHP\Defer\DeferredCallbackCollection;
+use BlitzPHP\Event\EventManager;
 use BlitzPHP\Http\Redirection;
 use BlitzPHP\Http\Request;
 use BlitzPHP\Http\Response;
@@ -571,6 +573,50 @@ if (! function_exists('__')) {
 }
 
 // ================================= CONSOLE, MINUTERIE, TÂCHES DIFFÉRÉES ET OUTILS ================================= //
+
+if (! function_exists('event')) {
+    /**
+     * Accède au gestionnaire d'événements ou déclenche un événement.
+     *
+     * - Sans argument : retourne l'instance partagée de {@see EventManager}.
+     * - Avec un nom ou une instance {@see EventInterface} : déclenche l'événement via `emit()` et retourne son résultat.
+     *
+     * @return ($event is null ? EventManager : mixed)
+     */
+    function event(EventInterface|string|null $event = null, mixed $target = null, array|object|null $args = null): mixed
+    {
+        /** @var EventManager $manager */
+        $manager = service('event');
+
+        if ($event === null) {
+            return $manager;
+        }
+
+        return $manager->emit($event, $target, $args ?? []);
+    }
+}
+
+if (! function_exists('event')) {
+    /**
+     * Accède au gestionnaire d'événements ou déclenche un événement.
+     *
+     * - Sans argument : retourne l'instance partagée de {@see EventManager}.
+     * - Avec un nom ou une instance {@see EventInterface} : déclenche l'événement via `emit()` et retourne son résultat.
+     *
+     * @return ($event is null ? EventManager : mixed)
+     */
+    function event(EventInterface|string|null $event = null, mixed $target = null, array|object|null $args = null): mixed
+    {
+        /** @var EventManager $manager */
+        $manager = service('event');
+
+        if ($event === null) {
+            return $manager;
+        }
+
+        return $manager->emit($event, $target, $args ?? []);
+    }
+}
 
 if (! function_exists('command')) {
     /**
