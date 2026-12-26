@@ -279,17 +279,21 @@ class Config
     public static function clearCache(): bool
     {
         self::$cached = false;
-        $cachePath    = self::cachePath();
+        $cleared      = false;
 
-        if (! is_file($cachePath)) {
-            return false;
+        foreach ([self::cachePath(), FRAMEWORK_STORAGE_PATH . 'cache' . DS . 'FactoriesCache_config'] as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($path, true);
+            }
+
+            $cleared = @unlink($path) || $cleared;
         }
 
-        if (function_exists('opcache_invalidate')) {
-            @opcache_invalidate($cachePath, true);
-        }
-
-        return @unlink($cachePath);
+        return $cleared;
     }
 
     /**

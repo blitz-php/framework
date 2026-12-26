@@ -11,8 +11,8 @@
 
 namespace BlitzPHP\Cli\Commands\Cache;
 
-use BlitzPHP\Autoloader\LocatorCached;
 use BlitzPHP\Cli\Console\Command;
+use BlitzPHP\Container\Services;
 
 /**
  * Efface le cache actuel.
@@ -66,10 +66,8 @@ class Clear extends Command
             return EXIT_ERROR;
         }
 
-        $locator = service('locator');
-
-        if ($driver === 'file' && $locator instanceof LocatorCached) {
-            $locator->deleteCache();
+        if ($driver === 'file') {
+            Services::clearLocatorCache();
         }
 
         $this->ok(sprintf('Cache vidé pour le pilote %s.', $driver));

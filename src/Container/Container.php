@@ -11,12 +11,15 @@
 
 namespace BlitzPHP\Container;
 
+use APCUIterator;
 use BadMethodCallException;
+use BlitzPHP\Autoloader\Locator;
 use BlitzPHP\Contracts\Autoloader\LocatorInterface;
 use BlitzPHP\Contracts\Container\ContainerInterface;
 use Closure;
 use DI\Container as DIContainer;
 use DI\ContainerBuilder;
+use DI\Definition\Source\SourceCache;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
@@ -54,6 +57,117 @@ class Container implements ContainerInterface
     private static bool $discovered = false;
 
     /**
+     * Désactive temporairement la compilation du conteneur (ex: commandes de maintenance).
+     */
+    private static bool $compilationDisabled = false;
+
+    /**
+     * Active ou désactive la compilation du conteneur pour le processus courant.
+     */
+    public static function disableCompilation(bool $disabled = true): void
+    {
+        self::$compilationDisabled = $disabled;
+    }
+
+    /**
+     * Retourne le répertoire dans lequel le conteneur compilé est stocké.
+     */
+    public static function compiledDirectory(): string
+    {
+        return FRAMEWORK_STORAGE_PATH . 'cache';
+    }
+
+    /**
+     * Retourne le chemin complet du fichier de conteneur compilé.
+     */
+    public static function compiledPath(): string
+    {
+        return self::compiledDirectory() . DS . 'CompiledContainer.php';
+    }
+
+    /**
+     * Retourne l'espace de noms utilisé pour le cache APCu des définitions PHP-DI.
+     */
+    public static function definitionCacheNamespace(): string
+    {
+        return str_replace([' ', '/', '\\', '.'], '', APP_PATH);
+    }
+
+    /**
+     * Détermine si le conteneur compilé existe sur le disque.
+     */
+    public static function isCompiled(): bool
+    {
+        return is_file(self::compiledPath());
+    }
+
+    /**
+     * Supprime le fichier compilé du conteneur et purge son cache APCu s'il est actif.
+     */
+    public static function clearCache(): bool
+    {
+        $cleared = false;
+        $path    = self::compiledPath();
+
+        if (is_file($path)) {
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($path, true);
+            }
+
+            $cleared = @unlink($path);
+        }
+
+        if (SourceCache::isSupported() && function_exists('apcu_delete') && class_exists(APCUIterator::class)) {
+            $prefix   = SourceCache::CACHE_KEY . self::definitionCacheNamespace();
+            $iterator = new APCUIterator('/^' . preg_quote($prefix, '/') . '/');
+
+            foreach ($iterator as $entry) {
+                if (isset($entry['key']) && is_string($entry['key'])) {
+                    $cleared = apcu_delete($entry['key']) || $cleared;
+                }
+            }
+        }
+
+        self::$discovered    = false;
+        self::$providerNames = [];
+
+        return $cleared;
+    }
+
+    /**
+     * Recompile proprement le conteneur PHP-DI sur le disque à partir des providers actuels.
+     */
+    public static function compile(): string
+    {
+        self::clearCache();
+
+        $dir = self::compiledDirectory();
+        if (! is_dir($dir)) {
+            mkdir($dir, 0o777, true);
+        }
+
+        $builder = new ContainerBuilder();
+        $builder->useAttributes(true);
+        $builder->useAutowiring(true);
+        $builder->enableCompilation($dir);
+
+        (new self())->discoverProviders(new Locator(service('autoloader')));
+
+        foreach (self::$providerNames as $provider) {
+            $builder->addDefinitions($provider::definitions());
+        }
+
+        $builder->build();
+
+        $path = self::compiledPath();
+        if (is_file($path) && function_exists('opcache_invalidate')) {
+            @opcache_invalidate($path, true);
+        }
+
+        return $path;
+    }
+
+    /**
      * Initialise le conteneur et injecte les services providers.
      *
      * @internal
@@ -69,12 +183,12 @@ class Container implements ContainerInterface
         $builder->useAutowiring(true);
 
         // cache activé uniquement en production
-        if (on_prod(true)) {
-            if (extension_loaded('apcu')) {
-                $builder->enableDefinitionCache(str_replace([' ', '/', '\\', '.'], '', APP_PATH));
+        if (on_prod(true) && ! self::$compilationDisabled) {
+            if (SourceCache::isSupported()) {
+                $builder->enableDefinitionCache(self::definitionCacheNamespace());
             }
 
-            $builder->enableCompilation(FRAMEWORK_STORAGE_PATH . 'cache');
+            $builder->enableCompilation(self::compiledDirectory());
         }
 
         $this->discoverProviders();
@@ -242,13 +356,13 @@ class Container implements ContainerInterface
     /**
      * Découvre les providers (vendor > system > app).
      */
-    private function discoverProviders(): void
+    private function discoverProviders(?LocatorInterface $locator = null): void
     {
         if (self::$discovered) {
             return;
         }
 
-        $autoDiscovered  = $this->getAutoDiscoveredProviders(service('locator'));
+        $autoDiscovered  = $this->getAutoDiscoveredProviders($locator ?? service('locator'));
         $manualProviders = $this->getManualProviders();
         $providers       = $this->orderProviders($autoDiscovered, $manualProviders);
 

@@ -60,6 +60,11 @@ class BaseServices
     protected static bool $discovered = false;
 
     /**
+     * Désactive temporairement la mise en cache du localisateur (ex: commandes de maintenance).
+     */
+    protected static bool $locatorCacheDisabled = false;
+
+    /**
      * Un cache des noms de classes de services trouvés.
      *
      * @var list<string>
@@ -102,6 +107,74 @@ class BaseServices
     }
 
     /**
+     * Active ou désactive la mise en cache du localisateur pour le processus courant.
+     */
+    public static function disableLocatorCache(bool $disabled = true): void
+    {
+        static::$locatorCacheDisabled = $disabled;
+    }
+
+    /**
+     * Retourne le chemin du fichier de cache du localisateur (préfixé par FileVarExportHandler).
+     */
+    public static function locatorCachePath(): string
+    {
+        return FRAMEWORK_STORAGE_PATH . 'cache' . DS . 'blitz_FileLocatorCache';
+    }
+
+    /**
+     * Détermine si un fichier de cache du localisateur existe sur le disque.
+     */
+    public static function isLocatorCached(): bool
+    {
+        return is_file(static::locatorCachePath()) || is_file(FRAMEWORK_STORAGE_PATH . 'cache' . DS . 'FileLocatorCache');
+    }
+
+    /**
+     * Supprime le cache du localisateur de manière inconditionnelle et empêche
+     * LocatorCached::__destruct() de le réécrire en fin de processus.
+     */
+    public static function clearLocatorCache(): bool
+    {
+        $cleared = false;
+
+        if ((static::$instances['locator'] ?? null) instanceof LocatorCached) {
+            /** @var LocatorCached $cachedLocator */
+            $cachedLocator = static::$instances['locator'];
+            $cachedLocator->deleteCache();
+
+            $plain = new Locator(static::autoloader());
+            if (isset(static::$instances['container'])) {
+                static::override('locator', $plain);
+            } else {
+                static::$instances['locator'] = $plain;
+            }
+
+            $cleared = true;
+        }
+
+        $handler = new FileVarExportHandler(FRAMEWORK_STORAGE_PATH . 'cache');
+        if ($handler->delete('FileLocatorCache')) {
+            $cleared = true;
+        }
+
+        // Supprime également un éventuel fichier préfixé ou hérité non préfixé
+        foreach ([static::locatorCachePath(), FRAMEWORK_STORAGE_PATH . 'cache' . DS . 'FileLocatorCache'] as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($path, true);
+            }
+
+            $cleared = @unlink($path) || $cleared;
+        }
+
+        return $cleared;
+    }
+
+    /**
      * Le file locator fournit des methodes utilitaire pour chercher les fichiers non-classes dans les dossiers de namespace.
      * C'est une excelente methode pour charger les 'vues', 'helpers', et 'libraries'.
      */
@@ -110,7 +183,7 @@ class BaseServices
         if ($shared) {
             if (! isset(static::$instances['locator'])) {
                 $locator = new Locator(static::autoloader());
-                if (true === config('optimize.locator_cache_enabled', false)) {
+                if (! static::$locatorCacheDisabled && true === config('optimize.locator_cache_enabled', false)) {
                     static::$instances['locator'] = new LocatorCached($locator, new FileVarExportHandler(FRAMEWORK_STORAGE_PATH . 'cache'));
                 } else {
                     static::$instances['locator'] = $locator;
