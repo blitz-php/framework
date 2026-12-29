@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of Blitz PHP framework.
  *
@@ -21,39 +23,88 @@ class FormatException extends RuntimeException implements ExceptionInterface
     use DebugTraceableTrait;
 
     /**
-     * Levée lorsque la classe instanciée n'existe pas.
+     * Levée lorsque la classe instanciée n'existe pas ou n'implémente pas FormatterInterface.
      */
-    public static function invalidFormatter(string $class)
+    public static function invalidFormatter(string $class): static
     {
         return new static(lang('Format.invalidFormatter', [$class]));
     }
 
     /**
-     * Lancé dans JSONFormatter lorsque le json_encode produit
-     * un code d'erreur autre que JSON_ERROR_NONE et JSON_ERROR_RECURSION.
+     * Levée lorsque l'encodage ou le décodage JSON échoue.
      */
-    public static function invalidJSON(?string $error = null)
+    public static function invalidJSON(?string $error = null): static
     {
         return new static(lang('Format.invalidJSON', [$error]));
     }
 
     /**
-     * Levé lorsque le type MIME fourni n'a pas
-     * classe Formatter définie.
+     * Levée lorsque l'encodage ou le décodage XML échoue.
      */
-    public static function invalidMime(string $mime)
+    public static function invalidXml(?string $error = null): static
+    {
+        return new static(lang('Format.invalidXml', [$error]));
+    }
+
+    /**
+     * Levée lorsque l'encodage ou le décodage CSV échoue.
+     */
+    public static function invalidCsv(?string $error = null): static
+    {
+        return new static(lang('Format.invalidCsv', [$error]));
+    }
+
+    /**
+     * Levée lorsque le type MIME fourni n'a aucune classe Formatter définie.
+     */
+    public static function invalidMime(string $mime): static
     {
         return new static(lang('Format.invalidMime', [$mime]));
     }
 
     /**
-     * Lancé sur XMLFormatter lorsque l'extension `simplexml`
-     * N'est pas installé.
+     * Levée lorsqu'une extension PHP requise pour le formatage n'est pas installée.
      *
      * @codeCoverageIgnore
      */
-    public static function missingExtension()
+    public static function missingExtension(?string $extension = null): static
     {
-        return new static(lang('Format.missingExtension'));
+        if ($extension === null) {
+            return new static(lang('Format.missingExtension'));
+        }
+
+        return new static(lang('Format.missingExtensionNamed', [$extension]));
+    }
+
+    /**
+     * Levée lorsqu'une référence circulaire est détectée lors de la normalisation.
+     */
+    public static function circularReference(string $class): static
+    {
+        return new static(lang('Format.circularReference', [$class]));
+    }
+
+    /**
+     * Levée lorsque la profondeur maximale de récursion est dépassée.
+     */
+    public static function maxDepthExceeded(int $depth): static
+    {
+        return new static(lang('Format.maxDepthExceeded', [$depth]));
+    }
+
+    /**
+     * Levée lorsqu'un type de donnée ne peut pas être normalisé ou formaté.
+     */
+    public static function unsupportedType(string $type): static
+    {
+        return new static(lang('Format.unsupportedType', [$type]));
+    }
+
+    /**
+     * Levée lorsque la sérialisation échoue pour un format donné.
+     */
+    public static function encodingFailed(string $format, ?string $error = null): static
+    {
+        return new static(lang('Format.encodingFailed', [$format, $error]));
     }
 }

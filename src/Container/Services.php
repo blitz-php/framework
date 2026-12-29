@@ -33,6 +33,8 @@ use BlitzPHP\Defer\DeferredCallbackCollection;
 use BlitzPHP\Event\EventManager;
 use BlitzPHP\Filesystem\Filesystem;
 use BlitzPHP\Filesystem\FilesystemManager;
+use BlitzPHP\Formatter\Formatter;
+use BlitzPHP\Formatter\FormatterInterface;
 use BlitzPHP\Http\Negotiator;
 use BlitzPHP\Http\Redirection;
 use BlitzPHP\Http\Request;
@@ -243,6 +245,24 @@ class Services extends BaseServices
         }
 
         return new Filesystem();
+    }
+
+    /**
+     * Façade et registre des formateurs de données (JSON, XML, CSV, NDJSON, etc.).
+     *
+     * @return Formatter
+     */
+    public static function formatter(?array $config = null, bool $shared = true): FormatterInterface
+    {
+        if ($shared) {
+            return static::sharedInstance('formatter', $config);
+        }
+
+        if ($config === null || $config === []) {
+            $config = static::get('config')->get('format');
+        }
+
+        return new Formatter($config);
     }
 
     /**

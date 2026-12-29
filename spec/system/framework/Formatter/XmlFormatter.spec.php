@@ -9,82 +9,129 @@
  * the LICENSE file that was distributed with this source code.
  */
 
-use BlitzPHP\Formatter\XmlFormatter;
 use BlitzPHP\Exceptions\FormatException;
+use BlitzPHP\Formatter\XmlFormatter;
 
 use function Kahlan\expect;
 
-describe('XmlFormatter', function(): void {
-    beforeEach(function(): void {
+describe('XmlFormatter', function (): void {
+    beforeEach(function (): void {
         $this->formatter = new XmlFormatter();
     });
 
-    describe('->format()', function(): void {
-        it('doit formater un simple tableau en XML', function(): void {
-            $data = ['name' => 'John', 'age' => 30];
-            $expected = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><name>John</name><age>30</age></xml>\n";
-            expect($this->formatter->format($data))->toBe($expected);
+    it('expose le type MIME application/xml', function (): void {
+        expect($this->formatter->getMimeType())->toBe('application/xml');
+    });
+
+    describe('->format()', function (): void {
+        it('formate un tableau simple et des tableaux imbriqués', function (): void {
+            expect($this->formatter->format(['name' => 'John', 'age' => 30]))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><name>John</name><age>30</age></xml>\n");
+
+            expect($this->formatter->format(['person' => ['name' => 'John', 'age' => 30]]))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><person><name>John</name><age>30</age></person></xml>\n");
         });
 
-        it('doit gérer les tableaux imbriqués', function(): void {
-            $data = ['person' => ['name' => 'John', 'age' => 30]];
-            $expected = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><person><name>John</name><age>30</age></person></xml>\n";
-            expect($this->formatter->format($data))->toBe($expected);
+        it('normalise les objets imbriqués', function (): void {
+            $data = (object) ['person' => (object) ['name' => 'John', 'age' => 30]];
+
+            expect($this->formatter->format($data))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><person><name>John</name><age>30</age></person></xml>\n");
         });
 
-        it('doit convertir les valeurs booleennes en entier', function(): void {
-            $data = ['active' => true, 'inactive' => false];
-            $expected = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><active>1</active><inactive>0</inactive></xml>\n";
-            expect($this->formatter->format($data))->toBe($expected);
+        it('convertit les booléens en 1/0 et gère null', function (): void {
+            $data = ['active' => true, 'inactive' => false, 'empty' => null];
+
+            expect($this->formatter->format($data))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><active>1</active><inactive>0</inactive><empty></empty></xml>\n");
         });
 
-        it('doit gérer les clés numériques', function(): void {
-            $data = ['items' => [1, 2, 3]];
-            $expected = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><items><item>1</item><item>2</item><item>3</item></items></xml>\n";
-            expect($this->formatter->format($data))->toBe($expected);
+        it('gère les clés numériques et assainit les noms de balises invalides', function (): void {
+            expect($this->formatter->format(['items' => [1, 2, 3]]))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><items><item>1</item><item>2</item><item>3</item></items></xml>\n");
+
+            expect($this->formatter->format(['123bad' => 'a', 'a b' => 'b', '!!!' => 'c']))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><_123bad>a</_123bad><ab>b</ab><item>c</item></xml>\n");
         });
 
-        it('doit gérer les attribues', function(): void {
-            $data = ['element' => ['_attributes' => ['id' => '1', 'class' => 'test'], 'value' => 'content']];
-            $expected = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><element id=\"1\" class=\"test\"><value>content</value></element></xml>\n";
-            expect($this->formatter->format($data))->toBe($expected);
+        it('gère @attributes, _attributes (rétrocompatibilité) et @value', function (): void {
+            $dataNew = ['element' => ['@attributes' => ['id' => '1', 'class' => 'test'], '@value' => 'content']];
+            expect($this->formatter->format($dataNew))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><element id=\"1\" class=\"test\">content</element></xml>\n");
+
+            $dataLegacy = ['element' => ['_attributes' => ['id' => '1', 'class' => 'test'], 'value' => 'content']];
+            expect($this->formatter->format($dataLegacy))
+                ->toBe("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<xml><element id=\"1\" class=\"test\"><value>content</value></element></xml>\n");
+        });
+
+        it('échappe correctement les caractères spéciaux XML', function (): void {
+            $data = ['text' => 'AT&T <tag> "quoted"'];
+            $xml  = $this->formatter->format($data);
+
+            expect($xml)->toContain('AT&amp;T &lt;tag&gt; "quoted"');
+            expect($this->formatter->parse($xml))->toBe($data);
+        });
+
+        it('supporte les modificateurs immutables', function (): void {
+            $custom = $this->formatter
+                ->withRootNode('response')
+                ->withEncoding('UTF-8')
+                ->withPrettyPrint(true)
+                ->withAttributesKey('attr')
+                ->withValueKey('text')
+                ->withDefaultItemNode('entry');
+
+            $xml = $custom->format(['node' => ['attr' => ['id' => '7'], 'text' => 'ok'], 0 => 'first']);
+
+            expect($xml)->toContain('encoding="UTF-8"');
+            expect($xml)->toContain("<response>\n");
+            expect($xml)->toContain('<node id="7">ok</node>');
+            expect($xml)->toContain('<entry>first</entry>');
         });
     });
 
-    describe('->parse()', function(): void {
-        it('doit analyser le XML et le convertir en un tableau', function(): void {
-            $xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?><response><name>John</name><age>30</age></response>";
-            $expected = ['name' => 'John', 'age' => '30'];
-            expect($this->formatter->parse($xml))->toBe($expected);
+    describe('->parse()', function (): void {
+        it('analyse du XML simple, imbriqué et des éléments répétés', function (): void {
+            $xml = '<?xml version="1.0" encoding="utf-8"?><response><name>John</name><age>30</age></response>';
+            expect($this->formatter->parse($xml))->toBe(['name' => 'John', 'age' => '30']);
+
+            $nested = '<?xml version="1.0" encoding="utf-8"?><xml><person><name>John</name><age>30</age></person></xml>';
+            expect($this->formatter->parse($nested))->toBe(['person' => ['name' => 'John', 'age' => '30']]);
+
+            $repeated = '<?xml version="1.0" encoding="utf-8"?><xml><item>a</item><item>b</item></xml>';
+            expect($this->formatter->parse($repeated))->toBe(['item' => ['a', 'b']]);
         });
 
-        it('doit gérer élements imbriqués', function(): void {
-            $xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?><xml><person><name>John</name><age>30</age></person></xml>";
-            $expected = ['person' => ['name' => 'John', 'age' => '30']];
-            expect($this->formatter->parse($xml))->toBe($expected);
+        it('gère les attributs, la valeur texte et CDATA', function (): void {
+            $xml = '<?xml version="1.0" encoding="utf-8"?><xml><element id="1" class="test">content</element><raw><![CDATA[<ok>&]]></raw></xml>';
+
+            expect($this->formatter->parse($xml))->toBe([
+                'element' => ['@attributes' => ['id' => '1', 'class' => 'test'], '@value' => 'content'],
+                'raw'     => '<ok>&',
+            ]);
         });
 
-        it('doit retourner un tableau vide pour les XML invalide', function(): void {
-            $xml = "This is not valid XML";
-            expect($this->formatter->parse($xml))->toBe([]);
+        it('retourne un tableau vide pour une chaîne vide et encapsule un nœud racine scalaire', function (): void {
+            expect($this->formatter->parse(''))->toBe([]);
+            expect($this->formatter->parse('   '))->toBe([]);
+            expect($this->formatter->parse('<xml>hello</xml>'))->toBe(['hello']);
         });
 
-        it('doit gérer les attribues', function(): void {
-            $xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?><xml><element id=\"1\" class=\"test\"><value>content</value></element></xml>";
-            $expected = ['element' => ['@attributes' => ['id' => '1', 'class' => 'test'], 'value' => 'content']];
-            expect($this->formatter->parse($xml))->toBe($expected);
+        it('lève FormatException pour un XML malformé', function (): void {
+            expect(fn () => $this->formatter->parse('This is not valid XML'))
+                ->toThrow(new FormatException());
         });
-    });
 
-    describe('__construct()', function(): void {
-        xit('doit lever une exception FormatException si l\'extension simplexml n\'est pas chargée', function(): void {
-            allow('extension_loaded')->toBeCalled()->with('simplexml')->andReturn(false);
+        it('est symétrique en round-trip', function (): void {
+            $data = [
+                'person' => [
+                    '@attributes' => ['id' => '42'],
+                    'name'        => 'Jean & Marie',
+                    'note'        => ['@attributes' => ['lang' => 'fr'], '@value' => 'Bonjour'],
+                ],
+            ];
 
-            $closure = function(): void {
-                new XmlFormatter();
-            };
-
-            expect($closure)->toThrow(FormatException::missingExtension());
+            expect($this->formatter->parse($this->formatter->format($data)))->toBe($data);
         });
     });
 });

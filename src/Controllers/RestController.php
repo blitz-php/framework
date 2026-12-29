@@ -14,10 +14,9 @@ namespace BlitzPHP\Controllers;
 use BlitzPHP\Contracts\Http\StatusCode;
 use BlitzPHP\Exceptions\AuthorizationException;
 use BlitzPHP\Exceptions\ValidationException;
-use BlitzPHP\Formatter\Formatter;
+use BlitzPHP\Formatter\DataNormalizer;
 use BlitzPHP\Traits\Http\ApiResponseTrait;
 use BlitzPHP\Validation\DataValidation;
-use JsonSerializable;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
@@ -62,13 +61,11 @@ class RestController extends BaseController
      * @var array<string, string>
      */
     protected array $mimes = [
-        'json'       => 'application/json',
-        'csv'        => 'application/csv',
-        'jsonp'      => 'application/javascript',
-        'php'        => 'text/plain',
-        'serialized' => 'application/vnd.php.serialized',
-        'xml'        => 'application/xml',
-        'array'      => 'php/array',
+        'json'   => 'application/json',
+        'csv'    => 'text/csv',
+        'jsonp'  => 'application/javascript',
+        'xml'    => 'application/xml',
+        'ndjson' => 'application/x-ndjson',
     ];
 
     /**
@@ -447,16 +444,7 @@ class RestController extends BaseController
      */
     protected function formatEntity($element)
     {
-        if (is_object($element)) {
-            if (method_exists($element, 'toArray')) {
-                return $element->toArray();
-            }
-            if ($element instanceof JsonSerializable) {
-                return $element->jsonSerialize();
-            }
-        }
-
-        return $element;
+        return DataNormalizer::value($element);
     }
 
     /**
@@ -467,35 +455,28 @@ class RestController extends BaseController
     protected function formatResponse($data): void
     {
         $format = strtolower($this->restConfig['format']);
-        $mime   = $this->mimes[$format] ?? null;
+        $mime   = $this->mimes[$format] ?? (in_array($format, $this->mimes, true) ? $format : null);
 
-        if (! $mime && in_array($format, $this->mimes, true)) {
-            $mime = $format;
-        }
+        $formatter = service('formatter');
 
-        if ($mime) {
-            $output = Formatter::type($mime)->format($data);
+        if ($format === 'jsonp' || $mime === $this->mimes['jsonp']) {
+            $output   = $formatter->get($this->mimes['json'])->format($data);
+            $callback = (string) ($this->request->getQuery('callback') ?? '');
 
-            // Gestion JSONP
-            if ($mime === $this->mimes['json']) {
-                $callback = $this->request->getQuery('callback');
-                if (! empty($callback) && str_starts_with(trim($output), $callback . '(')) {
-                    $mime   = $this->mimes['jsonp'];
-                    $output = $callback . '(' . trim($output) . ');';
-                }
+            if ($callback !== '' && preg_match('/^[a-zA-Z_\$][a-zA-Z0-9\$_]*(\.[a-zA-Z_\$][a-zA-Z0-9\$_]*)*$/', $callback) === 1) {
+                $this->response = $this->response->withType($this->mimes['jsonp']);
+                $output         = $callback . '(' . $output . ');';
+            } else {
+                $this->response = $this->response->withType($this->mimes['json']);
             }
-
-            $this->response = $this->response->withType(
-                $mime === $this->mimes['array'] ? $this->mimes['json'] : $mime,
-            );
-
-            if ($mime === $this->mimes['array']) {
-                $output = Formatter::type($this->mimes['json'])->format($output);
-            }
+        } elseif ($formatter->has($mime ?? $format)) {
+            $adapter        = $formatter->get($mime ?? $format);
+            $this->response = $this->response->withType($adapter->getMimeType());
+            $output         = $adapter->format($data);
         } else {
             // Format non supporté
             $output = is_array($data) || is_object($data)
-                ? Formatter::type($this->mimes['json'])->format($data)
+                ? $formatter->get($this->mimes['json'])->format($data)
                 : (string) $data;
         }
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of Blitz PHP framework.
  *
@@ -11,46 +13,128 @@
 
 namespace BlitzPHP\Formatter;
 
+use BlitzPHP\Exceptions\FormatException;
+use InvalidArgumentException;
+use JsonException;
+
 /**
- * Formateur de données JSON
+ * Formateur de données JSON conforme et strict.
  */
 class JsonFormatter implements FormatterInterface
 {
+    public const DEFAULT_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+
     /**
-     *{@inheritDoc}
-     *
-     * @return false|string Représentation Json d'une valeur
-     *                      false en cas d'erreur de formattage
+     * @param int<1, max> $depth Profondeur maximale d'encodage/décodage.
      */
-    public function format($data)
-    {
-        // Obtenir le paramètre de rappel (si défini)
-        $callback = service('request')->getQuery('callback');
-
-        if (empty($callback)) {
-            return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    public function __construct(
+        private int $flags = self::DEFAULT_FLAGS,
+        private int $depth = 512,
+    ) {
+        if ($this->depth < 1) {
+            throw new InvalidArgumentException('The JSON depth must be at least 1.');
         }
-
-        // Nous n'honorons qu'un rappel jsonp qui sont des identifiants javascript valides
-        if (preg_match('/^[a-z_\$][a-z0-9\$_]*(\.[a-z_\$][a-z0-9\$_]*)*$/i', $callback)) {
-            // Renvoie les données sous forme de json encodé avec un rappel
-            return $callback . '(' . json_encode($data, JSON_UNESCAPED_UNICODE) . ');';
-        }
-
-        // Une fonction de rappel jsonp non valide a été fournie.
-        // Bien que je ne pense pas que cela devrait être codé en dur ici
-        $data['warning'] = 'INVALID JSONP CALLBACK: ' . $callback;
-
-        return json_encode($data, JSON_UNESCAPED_UNICODE);
     }
 
     /**
      * {@inheritDoc}
-     *
-     * @param string $data Chaine JSON
+     */
+    public function format(mixed $data): string
+    {
+        try {
+            return json_encode($data, $this->flags | JSON_THROW_ON_ERROR, $this->depth);
+        } catch (JsonException $e) {
+            throw FormatException::invalidJSON($e->getMessage());
+        }
+    }
+
+    /**
+     * {@inheritDoc}
      */
     public function parse(string $data): array
     {
-        return $data !== '' ? json_decode(trim($data), true) : [];
+        $trimmed = trim($data);
+
+        if ($trimmed === '') {
+            return [];
+        }
+
+        try {
+            $decoded = json_decode($trimmed, true, $this->depth, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw FormatException::invalidJSON($e->getMessage());
+        }
+
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        return $decoded === null ? [] : [$decoded];
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function getMimeType(): string
+    {
+        return 'application/json';
+    }
+
+    /**
+     * Retourne une nouvelle instance avec les options json_encode/json_decode spécifiées.
+     */
+    public function withFlags(int $flags): static
+    {
+        $clone        = clone $this;
+        $clone->flags = $flags;
+
+        return $clone;
+    }
+
+    /**
+     * Retourne une nouvelle instance avec l'indentation activée ou désactivée.
+     */
+    public function withPrettyPrint(bool $pretty = true): static
+    {
+        $flags = $pretty
+            ? ($this->flags | JSON_PRETTY_PRINT)
+            : ($this->flags & ~JSON_PRETTY_PRINT);
+
+        return $this->withFlags($flags);
+    }
+
+    /**
+     * Retourne une nouvelle instance avec la profondeur maximale spécifiée.
+     *
+     * @param int<1, max> $depth
+     */
+    public function withDepth(int $depth): static
+    {
+        if ($depth < 1) {
+            throw new InvalidArgumentException('The JSON depth must be at least 1.');
+        }
+
+        $clone        = clone $this;
+        $clone->depth = $depth;
+
+        return $clone;
+    }
+
+    /**
+     * Retourne les options JSON actives.
+     */
+    public function getFlags(): int
+    {
+        return $this->flags;
+    }
+
+    /**
+     * Retourne la profondeur maximale active.
+     *
+     * @return int<1, max>
+     */
+    public function getDepth(): int
+    {
+        return $this->depth;
     }
 }

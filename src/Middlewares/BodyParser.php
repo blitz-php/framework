@@ -11,6 +11,7 @@
 
 namespace BlitzPHP\Middlewares;
 
+use BlitzPHP\Exceptions\FormatException;
 use BlitzPHP\Exceptions\HttpException;
 use BlitzPHP\Formatter\Formatter;
 use Closure;
@@ -173,15 +174,11 @@ class BodyParser extends BaseMiddleware implements MiddlewareInterface
      */
     protected function decodeJson(string $body): ?array
     {
-        if ($body === '') {
-            return [];
+        try {
+            return Formatter::type('application/json')->parse($body);
+        } catch (FormatException) {
+            return null;
         }
-        $decoded = json_decode($body, true);
-        if (json_last_error() === JSON_ERROR_NONE) {
-            return (array) $decoded;
-        }
-
-        return null;
     }
 
     /**

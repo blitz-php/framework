@@ -29,13 +29,11 @@ return [
      * Format par défaut des réponses de l'API
      *
      * Options disponibles :
-     * - 'array'    : Structure de données sous forme de tableau PHP
-     * - 'csv'      : Fichier séparé par des virgules (Comma Separated Values)
-     * - 'json'     : Format JSON standard (utilise json_encode())
-     * - 'jsonp'    : JSON avec Padding (si paramètre 'callback' présent dans la requête)
-     * - 'php'      : Format PHP (utilise var_export())
-     * - 'serialized': Données sérialisées PHP (utilise serialize())
-     * - 'xml'      : Format XML (utilise simplexml_load_string())
+     * - 'csv'    : Fichier séparé par des virgules (Comma Separated Values)
+     * - 'json'   : Format JSON standard
+     * - 'jsonp'  : JSON avec Padding (si paramètre 'callback' valide présent dans la requête)
+     * - 'ndjson' : JSON délimité par des retours à la ligne (Newline Delimited JSON)
+     * - 'xml'    : Format XML (DOMDocument / libxml)
      *
      * @var string
      */
