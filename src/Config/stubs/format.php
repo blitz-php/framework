@@ -10,6 +10,7 @@
  */
 
 use BlitzPHP\Formatter\Formatter;
+use BlitzPHP\Formatter\FormatterInterface;
 
 return [
     /**
@@ -20,7 +21,7 @@ return [
     /**
      * Correspondance type MIME / alias => classe, instance ou factory callable
      *
-     * @var array<string, callable|\BlitzPHP\Formatter\FormatterInterface|string>
+     * @var array<string, callable|FormatterInterface|string>
      */
     'formatters' => Formatter::DEFAULT_FORMATTERS,
 
