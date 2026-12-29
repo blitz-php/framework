@@ -105,7 +105,7 @@ trait ResponseTrait
     /**
      * Convertit le $body en JSON et définit l'en-tête Content Type.
      */
-    public function json(array|string $body, int $status = StatusCode::OK): self
+    public function json(mixed $body, int $status = StatusCode::OK): self
     {
         return $this->withType('application/json')
             ->withStringBody(Formatter::type('json')->format($body))
@@ -113,7 +113,7 @@ trait ResponseTrait
     }
 
     /**
-     * Renvoie le corps actuel, converti en JSON s'il ne l'est pas déjà.
+     * Renvoie le corps actuel, décodé depuis JSON.
      *
      * @throws InvalidArgumentException Si la propriété body n'est pas un json valide.
      */
@@ -127,7 +127,7 @@ trait ResponseTrait
     /**
      * Convertit $body en XML et définit le Content-Type correct.
      */
-    public function xml(array|string $body, int $status = StatusCode::OK): self
+    public function xml(mixed $body, int $status = StatusCode::OK): self
     {
         return $this->withType('application/xml')
             ->withStringBody(Formatter::type('xml')->format($body))
@@ -135,13 +135,37 @@ trait ResponseTrait
     }
 
     /**
-     * Récupère le corps actuel dans XML et le renvoie.
+     * Récupère le corps actuel en XML et le renvoie décodé.
      */
-    public function toXml()
+    public function toXml(): array
     {
         $body = $this->getBody()->getContents();
 
         return Formatter::type('xml')->parse($body);
+    }
+
+    /**
+     * Convertit $body en CSV et définit le Content-Type correct.
+     *
+     * @param array<int|string, mixed> $options
+     */
+    public function csv(mixed $body, int $status = StatusCode::OK, array $options = []): self
+    {
+        return $this->withType('text/csv')
+            ->withStringBody(Formatter::type('csv', $options)->format($body))
+            ->withStatus($status);
+    }
+
+    /**
+     * Récupère le corps actuel en CSV et le renvoie décodé.
+     *
+     * @param array<int|string, mixed> $options
+     */
+    public function toCsv(array $options = []): array
+    {
+        $body = $this->getBody()->getContents();
+
+        return Formatter::type('csv', $options)->parse($body);
     }
 
     /**

@@ -32,6 +32,8 @@ use BlitzPHP\Contracts\Session\CookieManagerInterface;
 use BlitzPHP\Contracts\Session\SessionInterface;
 use BlitzPHP\Contracts\View\RendererInterface;
 use BlitzPHP\Filesystem\FilesystemManager;
+use BlitzPHP\Formatter\Formatter;
+use BlitzPHP\Formatter\FormatterInterface;
 use BlitzPHP\Http\Negotiator;
 use BlitzPHP\Http\Redirection;
 use BlitzPHP\Http\Request;
@@ -92,6 +94,7 @@ class Providers extends AbstractProvider
             CookieManagerInterface::class   => static fn () => service('cookie'),
             EncrypterInterface::class       => static fn () => service('encrypter'),
             EventManagerInterface::class    => static fn () => service('event'),
+            FormatterInterface::class       => static fn () => service('formatter'),
             HasherInterface::class          => static fn () => service('hashing'),
             LocatorInterface::class         => static fn () => service('locator'),
             LoggerInterface::class          => static fn () => service('logger'),
@@ -125,6 +128,7 @@ class Providers extends AbstractProvider
             Hasher::class            => static fn () => service('hashing'),
             ResponseCache::class     => static fn () => service('responsecache'),
             FilesystemManager::class => static fn () => service('storage'),
+            Formatter::class         => static fn () => service('formatter'),
             Negotiator::class        => static fn () => service('negotiator'),
             Redirection::class       => static fn () => service('redirection'),
             Request::class           => static fn () => service('request'),

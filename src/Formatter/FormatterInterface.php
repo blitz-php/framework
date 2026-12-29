@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of Blitz PHP framework.
  *
@@ -11,24 +13,31 @@
 
 namespace BlitzPHP\Formatter;
 
+use BlitzPHP\Exceptions\FormatException;
+
 /**
- * Formatter interface
+ * Contrat commun pour tous les formateurs de données.
  */
 interface FormatterInterface
 {
     /**
-     * Prend les données fournies et les formate.
+     * Sérialise les données fournies dans le format cible.
      *
-     * @param array|string $data
-     *
-     * @return mixed
+     * @throws FormatException
      */
-    public function format($data);
+    public function format(mixed $data): string;
 
     /**
-     * Prend les données fournies et les decode
+     * Décode une chaîne formatée en tableau PHP.
      *
-     * @return array Resultat de la chaîne décodée ou tableau vide
+     * @return array<int|string, mixed>
+     *
+     * @throws FormatException
      */
     public function parse(string $data): array;
+
+    /**
+     * Retourne le type MIME canonique produit par ce formateur.
+     */
+    public function getMimeType(): string;
 }

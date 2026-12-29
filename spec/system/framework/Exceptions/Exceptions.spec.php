@@ -62,8 +62,15 @@ describe('Exceptions / Factories', function (): void {
 
         expect(FormatException::invalidFormatter('Foo'))->toBeAnInstanceOf(FormatException::class);
         expect(FormatException::invalidJSON('syntax'))->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::invalidXml('syntax'))->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::invalidCsv('columns'))->toBeAnInstanceOf(FormatException::class);
         expect(FormatException::invalidMime('text/foo'))->toBeAnInstanceOf(FormatException::class);
         expect(FormatException::missingExtension())->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::missingExtension('dom'))->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::circularReference(stdClass::class))->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::maxDepthExceeded(512))->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::unsupportedType('resource'))->toBeAnInstanceOf(FormatException::class);
+        expect(FormatException::encodingFailed('xml', 'error'))->toBeAnInstanceOf(FormatException::class);
 
         expect(FrameworkException::enabledZlibOutputCompression())->toBeAnInstanceOf(FrameworkException::class);
         expect(FrameworkException::invalidDirectory('/tmp/x'))->toBeAnInstanceOf(FrameworkException::class);
